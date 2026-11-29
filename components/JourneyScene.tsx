@@ -46,19 +46,22 @@ function CameraAndLight({ scroll }: { scroll: ScrollRef }) {
   return null;
 }
 
-function WateringCan({ scroll }: { scroll: ScrollRef }) {
+function WateringCan({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 }) {
   const can = useRef<THREE.Group>(null);
+  const nozzle = useRef<THREE.Mesh>(null);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (!can.current) return;
     const progress = scroll.current;
     const water = eased(progress, 0.02, 0.15);
     const leaving = eased(progress, 0.28, 0.4);
-    can.current.rotation.z = THREE.MathUtils.damp(can.current.rotation.z, -0.12 - water * 0.78 + leaving * 0.3, 4.6, delta);
+    const fit = Math.min(1, state.size.width / state.size.height * 0.92);
+    can.current.rotation.z = THREE.MathUtils.damp(can.current.rotation.z, 0.08 + water * 0.75, 4.6, delta);
     can.current.rotation.y = THREE.MathUtils.damp(can.current.rotation.y, -0.18, 4.6, delta);
-    can.current.position.set(2.35 + leaving * 2.4, 1.64 + leaving * 1.4, 0.72 + leaving * 1.5);
-    can.current.scale.setScalar(1 - leaving * 0.44);
+    can.current.position.set(1.35 * fit + leaving * 2.4, 1.04 + leaving * 1.4, 0.72);
+    can.current.scale.setScalar(fit * (1 - leaving * 0.44));
     can.current.visible = leaving < 0.98;
+    nozzle.current?.getWorldPosition(tip);
   });
 
   return <group ref={can}>
@@ -66,26 +69,26 @@ function WateringCan({ scroll }: { scroll: ScrollRef }) {
       <cylinderGeometry args={[0.66, 0.8, 1.2, 40]} />
       <meshStandardMaterial color="#caa5d8" roughness={0.28} metalness={0.2} />
     </mesh>
-    <mesh position={[0, 0.64, 0]}>
+    <mesh position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]}>
       <torusGeometry args={[0.55, 0.1, 12, 48]} />
       <meshStandardMaterial color="#e7d2ee" roughness={0.26} metalness={0.18} />
     </mesh>
-    <mesh position={[-0.48, 0.32, -0.06]}>
+    <mesh position={[0.58, 0.06, -0.06]} rotation={[0, 0, -Math.PI / 2]}>
       <torusGeometry args={[0.58, 0.1, 12, 48, Math.PI]} />
       <meshStandardMaterial color="#b184bf" roughness={0.32} metalness={0.15} />
     </mesh>
-    <mesh position={[0.9, -0.2, 0]} rotation={[0, 0, -Math.PI / 3]}>
+    <mesh position={[-1.02, 0.12, 0]} rotation={[0, 0, Math.PI / 3]}>
       <cylinderGeometry args={[0.18, 0.28, 1.62, 24]} />
       <meshStandardMaterial color="#caa5d8" roughness={0.3} metalness={0.18} />
     </mesh>
-    <mesh position={[1.54, -0.87, 0]} rotation={[0, 0, -Math.PI / 3]}>
+    <mesh ref={nozzle} position={[-1.72, 0.52, 0]} rotation={[Math.PI / 2, Math.PI / 3, 0]}>
       <torusGeometry args={[0.23, 0.07, 12, 32]} />
       <meshStandardMaterial color="#e7d2ee" roughness={0.25} metalness={0.18} />
     </mesh>
   </group>;
 }
 
-function WaterDrops({ scroll }: { scroll: ScrollRef }) {
+function WaterDrops({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 }) {
   const drops = useRef<Array<THREE.Mesh | null>>([]);
   const droplets = useMemo(() => Array.from({ length: 24 }, (_, index) => ({
     delay: index / 24,
@@ -103,8 +106,8 @@ function WaterDrops({ scroll }: { scroll: ScrollRef }) {
       const detail = droplets[index];
       const flow = (time * 0.9 + detail.delay) % 1;
       drop.visible = pouring > 0.02;
-      drop.position.set(1.56 - flow * 1.75 + detail.x, 0.45 - flow * 2.48, 0.56 + detail.z);
-      drop.scale.setScalar((0.045 + (1 - flow) * 0.045) * pouring);
+      drop.position.set(tip.x * (1 - flow) + flow * detail.x, THREE.MathUtils.lerp(tip.y, -0.25, flow * flow), THREE.MathUtils.lerp(tip.z, 0.26, flow) + flow * detail.z);
+      drop.scale.setScalar((0.018 + (1 - flow) * 0.018) * pouring);
     });
   });
 
@@ -152,6 +155,7 @@ function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
 }
 
 function LivingWorld({ scroll }: { scroll: ScrollRef }) {
+  const tip = useMemo(() => new THREE.Vector3(), []);
   const guitarMap = useTexture("/images/music/bella-with-guitar.png?v=2");
   const forestMap = useTexture("/images/portugal-forest.jpg");
   const music = useRef<THREE.Mesh>(null);
@@ -200,8 +204,8 @@ function LivingWorld({ scroll }: { scroll: ScrollRef }) {
     <pointLight position={[3.5, 3.5, 4]} intensity={34} color="#e4c6f2" />
     <pointLight position={[-4, -1, 2]} intensity={22} color="#ffd798" />
     <Sparkles count={68} speed={0.22} size={2} scale={[11, 7, 5]} color="#f6e6ff" />
-    <WateringCan scroll={scroll} />
-    <WaterDrops scroll={scroll} />
+    <WateringCan scroll={scroll} tip={tip} />
+    <WaterDrops scroll={scroll} tip={tip} />
     <FlowerPetals scroll={scroll} />
     <mesh ref={forest}>
       <planeGeometry args={[1, 1]} />
