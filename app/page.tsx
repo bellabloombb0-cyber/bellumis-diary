@@ -1,4 +1,3 @@
-import { ChapterIndex } from "@/components/ChapterIndex";
 import { Contact } from "@/components/Contact";
 import { Footer } from "@/components/Footer";
 import { JourneyScene } from "@/components/JourneyScene";
@@ -15,7 +14,6 @@ export default function Home() {
       <Music />
       <Portugal />
       <Philosophy />
-      <ChapterIndex />
       <Contact />
       <Footer />
     </main>
