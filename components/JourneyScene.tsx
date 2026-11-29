@@ -9,121 +9,217 @@ import * as THREE from "three";
 type ScrollRef = { current: number };
 
 const chapters = [
-  { id: "bloom", number: "01", label: "Bellumi’s Diary", title: "A world that feels like yours.", note: "Scroll gently to enter." },
-  { id: "butterfly", number: "02", label: "The way opens", title: "Follow what feels alive.", note: "The butterfly knows the way." },
+  { id: "grow", number: "01", label: "Bellumi’s Diary", title: "Growing something true.", note: "A little water. A little patience." },
+  { id: "butterfly", number: "02", label: "The way opens", title: "Follow what feels alive.", note: "Let it lead you." },
   { id: "music", number: "03", label: "Music", title: "The thing I love.", note: "A song can be a home." },
-  { id: "portugal", number: "04", label: "Portugal", title: "The place that made me.", note: "Light, wild nature, home." },
+  { id: "portugal", number: "04", label: "Portugal", title: "The place I grew up.", note: "Light, wild nature, home." },
   { id: "letter", number: "05", label: "A Letter for You", title: "Come a little closer.", note: "There is no rush here." },
 ] as const;
 
-function blend(first: THREE.Color, second: THREE.Color, amount: number) {
-  return first.clone().lerp(second, amount);
-}
+const blend = (first: THREE.Color, second: THREE.Color, amount: number) => first.clone().lerp(second, amount);
+const eased = (value: number, start: number, end: number) => THREE.MathUtils.smoothstep(value, start, end);
 
 function CameraAndLight({ scroll }: { scroll: ScrollRef }) {
   const { camera, scene } = useThree();
   const smooth = useRef(0);
-  const from = useMemo(() => new THREE.Color("#160d23"), []);
-  const through = useMemo(() => new THREE.Color("#3b2054"), []);
-  const portugal = useMemo(() => new THREE.Color("#395b4d"), []);
-  const letter = useMemo(() => new THREE.Color("#bca7d0"), []);
+  const night = useMemo(() => new THREE.Color("#191025"), []);
+  const lilac = useMemo(() => new THREE.Color("#563567"), []);
+  const moss = useMemo(() => new THREE.Color("#355748"), []);
+  const paper = useMemo(() => new THREE.Color("#cab9d8"), []);
 
   useFrame((_, delta) => {
-    smooth.current = THREE.MathUtils.damp(smooth.current, scroll.current, 4.5, delta);
+    smooth.current = THREE.MathUtils.damp(smooth.current, scroll.current, 4.4, delta);
     const progress = smooth.current;
-    const background = progress < 0.45
-      ? blend(from, through, progress / 0.45)
-      : progress < 0.78
-        ? blend(through, portugal, (progress - 0.45) / 0.33)
-        : blend(portugal, letter, (progress - 0.78) / 0.22);
+    const background = progress < 0.43
+      ? blend(night, lilac, progress / 0.43)
+      : progress < 0.75
+        ? blend(lilac, moss, (progress - 0.43) / 0.32)
+        : blend(moss, paper, (progress - 0.75) / 0.25);
+
     scene.background = background;
-    camera.position.x = Math.sin(progress * Math.PI * 1.9) * 0.45;
-    camera.position.y = Math.cos(progress * Math.PI * 1.2) * 0.22;
-    camera.position.z = 7.7 - progress * 2.7;
+    camera.position.x = Math.sin(progress * Math.PI * 1.65) * 0.42;
+    camera.position.y = Math.cos(progress * Math.PI * 1.1) * 0.18;
+    camera.position.z = 8.1 - progress * 2.85;
     camera.lookAt(0, 0, 0);
   });
+
   return null;
 }
 
-function LivingWorld({ scroll }: { scroll: ScrollRef }) {
+function WateringCan({ scroll }: { scroll: ScrollRef }) {
+  const can = useRef<THREE.Group>(null);
+
+  useFrame((_, delta) => {
+    if (!can.current) return;
+    const progress = scroll.current;
+    const water = eased(progress, 0.02, 0.15);
+    const leaving = eased(progress, 0.28, 0.4);
+    can.current.rotation.z = THREE.MathUtils.damp(can.current.rotation.z, -0.12 - water * 0.78 + leaving * 0.3, 4.6, delta);
+    can.current.rotation.y = THREE.MathUtils.damp(can.current.rotation.y, -0.18, 4.6, delta);
+    can.current.position.set(2.35 + leaving * 2.4, 1.64 + leaving * 1.4, 0.72 + leaving * 1.5);
+    can.current.scale.setScalar(1 - leaving * 0.44);
+    can.current.visible = leaving < 0.98;
+  });
+
+  return <group ref={can}>
+    <mesh castShadow>
+      <cylinderGeometry args={[0.66, 0.8, 1.2, 40]} />
+      <meshStandardMaterial color="#caa5d8" roughness={0.28} metalness={0.2} />
+    </mesh>
+    <mesh position={[0, 0.64, 0]}>
+      <torusGeometry args={[0.55, 0.1, 12, 48]} />
+      <meshStandardMaterial color="#e7d2ee" roughness={0.26} metalness={0.18} />
+    </mesh>
+    <mesh position={[-0.48, 0.32, -0.06]}>
+      <torusGeometry args={[0.58, 0.1, 12, 48, Math.PI]} />
+      <meshStandardMaterial color="#b184bf" roughness={0.32} metalness={0.15} />
+    </mesh>
+    <mesh position={[0.9, -0.2, 0]} rotation={[0, 0, -Math.PI / 3]}>
+      <cylinderGeometry args={[0.18, 0.28, 1.62, 24]} />
+      <meshStandardMaterial color="#caa5d8" roughness={0.3} metalness={0.18} />
+    </mesh>
+    <mesh position={[1.54, -0.87, 0]} rotation={[0, 0, -Math.PI / 3]}>
+      <torusGeometry args={[0.23, 0.07, 12, 32]} />
+      <meshStandardMaterial color="#e7d2ee" roughness={0.25} metalness={0.18} />
+    </mesh>
+  </group>;
+}
+
+function WaterDrops({ scroll }: { scroll: ScrollRef }) {
+  const drops = useRef<Array<THREE.Mesh | null>>([]);
+  const droplets = useMemo(() => Array.from({ length: 24 }, (_, index) => ({
+    delay: index / 24,
+    x: ((index * 31) % 9 - 4) * 0.035,
+    z: ((index * 13) % 7 - 3) * 0.035,
+  })), []);
+
+  useFrame((state) => {
+    const progress = scroll.current;
+    const pouring = eased(progress, 0.015, 0.11) * (1 - eased(progress, 0.27, 0.38));
+    const time = state.clock.getElapsedTime();
+
+    drops.current.forEach((drop, index) => {
+      if (!drop) return;
+      const detail = droplets[index];
+      const flow = (time * 0.9 + detail.delay) % 1;
+      drop.visible = pouring > 0.02;
+      drop.position.set(1.56 - flow * 1.75 + detail.x, 0.45 - flow * 2.48, 0.56 + detail.z);
+      drop.scale.setScalar((0.045 + (1 - flow) * 0.045) * pouring);
+    });
+  });
+
+  return <group>{droplets.map((_, index) => <mesh key={index} ref={(node) => { drops.current[index] = node; }}>
+    <sphereGeometry args={[1, 12, 12]} />
+    <meshPhysicalMaterial color="#d9f2ff" transparent opacity={0.78} roughness={0.08} transmission={0.2} />
+  </mesh>)}</group>;
+}
+
+function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
+  const bloom = useRef<THREE.Group>(null);
   const flowerMap = useTexture("/images/passiflora-hero.jpeg");
-  const guitarMap = useTexture("/images/music/bella-with-guitar.png?v=2");
-  const forestMap = useTexture("/images/portugal-forest.jpg");
-  const flower = useRef<THREE.Mesh>(null);
-  const guitar = useRef<THREE.Mesh>(null);
-  const forest = useRef<THREE.Mesh>(null);
-  const letter = useRef<THREE.Mesh>(null);
-  const orbit = useRef<THREE.Group>(null);
   const petals = useMemo(() => Array.from({ length: 10 }, (_, index) => index), []);
 
   useEffect(() => {
-    [flowerMap, guitarMap, forestMap].forEach((texture) => {
+    flowerMap.colorSpace = THREE.SRGBColorSpace;
+    flowerMap.anisotropy = 4;
+  }, [flowerMap]);
+
+  useFrame((state, delta) => {
+    if (!bloom.current) return;
+    const progress = scroll.current;
+    const growth = eased(progress, 0.06, 0.34);
+    const music = eased(progress, 0.38, 0.55);
+    const portugal = eased(progress, 0.58, 0.73);
+    bloom.current.rotation.z += delta * 0.06;
+    bloom.current.rotation.x = Math.sin(state.clock.getElapsedTime() * 0.28) * 0.04 - music * 0.16;
+    bloom.current.position.set(-music * 1.85 - portugal * 0.85, -0.06 + portugal * 1.15, 0.12 - portugal * 0.9);
+    bloom.current.scale.setScalar(0.16 + growth * 1.1 - music * 0.25 - portugal * 0.22);
+  });
+
+  return <group ref={bloom}>
+    {petals.map((index) => {
+      const angle = (index / petals.length) * Math.PI * 2;
+      return <mesh key={index} position={[Math.cos(angle) * 2.48, Math.sin(angle) * 2.48, -0.44]} rotation={[0, 0, angle]} scale={[0.64, 1.35, 0.25]}>
+        <sphereGeometry args={[1, 28, 20]} />
+        <meshStandardMaterial color={index % 2 ? "#d8c1e5" : "#a982c4"} transparent opacity={0.84} roughness={0.34} metalness={0.06} />
+      </mesh>;
+    })}
+    <mesh position={[0, 0, 0.12]}>
+      <circleGeometry args={[2.35, 72]} />
+      <meshBasicMaterial map={flowerMap} transparent opacity={0.98} toneMapped={false} />
+    </mesh>
+  </group>;
+}
+
+function LivingWorld({ scroll }: { scroll: ScrollRef }) {
+  const guitarMap = useTexture("/images/music/bella-with-guitar.png?v=2");
+  const forestMap = useTexture("/images/portugal-forest.jpg");
+  const music = useRef<THREE.Mesh>(null);
+  const forest = useRef<THREE.Mesh>(null);
+  const letter = useRef<THREE.Mesh>(null);
+
+  useEffect(() => {
+    [guitarMap, forestMap].forEach((texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
     });
-  }, [flowerMap, guitarMap, forestMap]);
+  }, [guitarMap, forestMap]);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     const progress = scroll.current;
     const time = state.clock.getElapsedTime();
-    const musicMix = THREE.MathUtils.smoothstep(progress, 0.39, 0.6);
-    const portugalMix = THREE.MathUtils.smoothstep(progress, 0.59, 0.81);
-    const letterMix = THREE.MathUtils.smoothstep(progress, 0.79, 0.97);
+    const musicMix = eased(progress, 0.38, 0.54);
+    const portugalMix = eased(progress, 0.57, 0.73);
+    const letterMix = eased(progress, 0.78, 0.96);
 
-    if (flower.current) {
-      flower.current.rotation.z += delta * 0.055;
-      flower.current.rotation.x = Math.sin(time * 0.35) * 0.08 - musicMix * 0.44;
-      flower.current.position.set(-musicMix * 1.9 - portugalMix * 1.2, 0.1 + portugalMix * 1.5, 0.3 - portugalMix * 0.8);
-      flower.current.scale.setScalar(1.38 - musicMix * 0.46 - portugalMix * 0.48);
-      (flower.current.material as THREE.MeshBasicMaterial).opacity = 1 - letterMix * 0.58;
+    if (music.current) {
+      music.current.rotation.z = 0.1 - musicMix * 0.19 + Math.sin(time * 0.25) * 0.015;
+      music.current.rotation.y = -0.16 + musicMix * 0.2;
+      music.current.position.set(3.5 - musicMix * 1.65 - portugalMix * 3.0, -0.42 - portugalMix * 1.55, -0.55 - portugalMix * 0.5);
+      music.current.scale.setScalar(0.25 + musicMix * 1.0 - portugalMix * 0.3);
+      (music.current.material as THREE.MeshBasicMaterial).opacity = musicMix * (1 - letterMix * 0.72);
     }
-    if (guitar.current) {
-      guitar.current.rotation.z = 0.48 - musicMix * 0.7 + Math.sin(time * 0.3) * 0.035;
-      guitar.current.rotation.y = 0.22 - musicMix * 0.34;
-      guitar.current.position.set(2.9 - musicMix * 2.1 - portugalMix * 3.2, -0.12 - portugalMix * 1.5, -0.35 - portugalMix * 0.9);
-      guitar.current.scale.setScalar(0.05 + musicMix * 0.95 - portugalMix * 0.43);
-      (guitar.current.material as THREE.MeshBasicMaterial).opacity = Math.min(1, musicMix * 2.3) * (1 - letterMix * 0.7);
-    }
+
     if (forest.current) {
-      forest.current.rotation.y = -0.16 + Math.sin(time * 0.2) * 0.015;
-      forest.current.position.set(portugalMix * 0.2, -0.12, -2.35 + portugalMix * 1.55);
-      forest.current.scale.set(6.8 + portugalMix * 2.4, 5.8 + portugalMix * 1.8, 1);
-      (forest.current.material as THREE.MeshBasicMaterial).opacity = portugalMix * 0.9 * (1 - letterMix * 0.65);
+      forest.current.rotation.y = -0.09 + Math.sin(time * 0.18) * 0.01;
+      forest.current.position.set(0.18, -0.08, -2.45 + portugalMix * 1.48);
+      forest.current.scale.set(6.7 + portugalMix * 2.2, 4.8 + portugalMix * 1.95, 1);
+      (forest.current.material as THREE.MeshBasicMaterial).opacity = portugalMix * 0.98 * (1 - letterMix * 0.46);
     }
+
     if (letter.current) {
-      letter.current.position.set(0.5, -0.1, 0.4 + letterMix * 0.7);
-      letter.current.rotation.z = -0.07 + Math.sin(time * 0.18) * 0.015;
-      letter.current.scale.setScalar(0.4 + letterMix * 1.05);
-      (letter.current.material as THREE.MeshBasicMaterial).opacity = letterMix;
-    }
-    if (orbit.current) {
-      orbit.current.rotation.z -= delta * (0.1 + musicMix * 0.14);
-      orbit.current.scale.setScalar(1 + musicMix * 0.26 + portugalMix * 0.35);
-      orbit.current.position.x = -musicMix * 0.8;
+      letter.current.position.set(0.5, -0.06, 0.25 + letterMix * 0.75);
+      letter.current.rotation.z = -0.07 + Math.sin(time * 0.18) * 0.014;
+      letter.current.scale.setScalar(0.35 + letterMix * 1.16);
+      (letter.current.material as THREE.MeshBasicMaterial).opacity = letterMix * 0.78;
     }
   });
 
   return <>
-    <ambientLight intensity={1.8} />
-    <pointLight position={[3, 3, 4]} intensity={35} color="#ddbcf2" />
-    <pointLight position={[-4, -1, 2]} intensity={24} color="#ffd493" />
-    <Sparkles count={70} speed={0.25} size={2.2} scale={[11, 7, 5]} color="#f6e6ff" />
-    <group ref={orbit}>{petals.map((index) => {
-      const angle = (index / petals.length) * Math.PI * 2;
-      return <mesh key={index} position={[Math.cos(angle) * 3.1, Math.sin(angle) * 3.1, -1.5]} rotation={[0, 0, angle]}>
-        <circleGeometry args={[0.86, 32]} />
-        <meshStandardMaterial color={index % 2 ? "#b88bd1" : "#e5cfee"} transparent opacity={0.22} roughness={0.45} metalness={0.08} />
-      </mesh>;
-    })}</group>
-    <mesh ref={forest}><planeGeometry args={[1, 1]} /><meshBasicMaterial map={forestMap} transparent opacity={0} toneMapped={false} /></mesh>
-    <mesh ref={flower}><circleGeometry args={[2.75, 72]} /><meshBasicMaterial map={flowerMap} transparent opacity={1} toneMapped={false} /></mesh>
-    <mesh ref={guitar}><circleGeometry args={[2.8, 72]} /><meshBasicMaterial map={guitarMap} transparent opacity={0} toneMapped={false} /></mesh>
-    <mesh ref={letter}><planeGeometry args={[3.7, 4.65]} /><meshBasicMaterial color="#fbf4ff" transparent opacity={0} /></mesh>
+    <ambientLight intensity={1.85} />
+    <pointLight position={[3.5, 3.5, 4]} intensity={34} color="#e4c6f2" />
+    <pointLight position={[-4, -1, 2]} intensity={22} color="#ffd798" />
+    <Sparkles count={68} speed={0.22} size={2} scale={[11, 7, 5]} color="#f6e6ff" />
+    <WateringCan scroll={scroll} />
+    <WaterDrops scroll={scroll} />
+    <FlowerPetals scroll={scroll} />
+    <mesh ref={forest}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={forestMap} transparent opacity={0} toneMapped={false} />
+    </mesh>
+    <mesh ref={music}>
+      <planeGeometry args={[4.05, 6.1]} />
+      <meshBasicMaterial map={guitarMap} transparent opacity={0} toneMapped={false} />
+    </mesh>
+    <mesh ref={letter}>
+      <planeGeometry args={[3.7, 4.65]} />
+      <meshBasicMaterial color="#fbf4ff" transparent opacity={0} />
+    </mesh>
   </>;
 }
 
 function CanvasWorld({ scroll }: { scroll: ScrollRef }) {
-  return <Canvas dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: "high-performance" }} camera={{ fov: 37, position: [0, 0, 7.7] }}>
+  return <Canvas dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: "high-performance" }} camera={{ fov: 37, position: [0, 0, 8.1] }}>
     <CameraAndLight scroll={scroll} />
     <LivingWorld scroll={scroll} />
   </Canvas>;
@@ -133,10 +229,11 @@ export function JourneyScene() {
   const sectionRef = useRef<HTMLElement>(null);
   const scrollProgress = useRef(0);
   const [chapter, setChapter] = useState(0);
+
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
-    const setProgress = gsap.quickTo(scrollProgress, "current", { duration: 0.5, ease: "power2.out" });
+    const setProgress = gsap.quickTo(scrollProgress, "current", { duration: 0.48, ease: "power2.out" });
     const update = () => {
       const bounds = section.getBoundingClientRect();
       const distance = Math.max(section.offsetHeight - window.innerHeight, 1);
@@ -155,16 +252,19 @@ export function JourneyScene() {
       setProgress.tween?.kill();
     };
   }, []);
+
   const active = chapters[chapter];
   return <section id="top" ref={sectionRef} className="journey-immersive" aria-label="Bellumi’s Diary, an immersive journey">
     <div className="journey-immersive__stage" data-chapter={active.id}>
       <div className="journey-immersive__canvas" aria-hidden="true"><CanvasWorld scroll={scrollProgress} /></div>
       <div className="journey-immersive__veil" aria-hidden="true" />
-      <video className="journey-butterfly-video" muted autoPlay loop playsInline preload="metadata" aria-hidden="true"><source src="/videos/butterfly-landing.mp4" type="video/mp4" /></video>
+      <video className="journey-butterfly-video" muted autoPlay loop playsInline preload="metadata" aria-hidden="true">
+        <source src="/videos/butterfly-landing.mp4" type="video/mp4" />
+      </video>
       <div className="journey-immersive__chrome" aria-hidden="true"><span>{active.number}</span><i /><span>{active.label}</span></div>
       <div className="journey-immersive__copy">
         <p className="journey-immersive__eyebrow">{active.label}</p>
-        <h1>{active.id === "bloom" ? <><span>Bellumi’s</span><em>Diary</em></> : active.title}</h1>
+        <h1>{active.id === "grow" ? <><span>Bellumi’s</span><em>Diary</em></> : active.title}</h1>
         <p>{active.note}</p>
       </div>
       <div className="journey-immersive__scroll-hint" aria-hidden="true"><span>Scroll to wander</span><i /></div>
