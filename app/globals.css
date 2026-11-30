@@ -44,12 +44,6 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .journey-immersive__canvas canvas { display: block; width: 100% !important; height: 100% !important; }
 .journey-immersive__veil { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0 26%, rgba(13,8,20,.06) 55%, rgba(9,5,14,.67) 100%), linear-gradient(115deg, rgba(23,10,34,.25), transparent 49%, rgba(13,8,20,.42)); transition: background 1s ease; }
 .journey-immersive__stage[data-chapter="grow"] .journey-immersive__veil { background: radial-gradient(circle at 47% 53%, transparent 0 18%, rgba(15,8,24,.06) 52%, rgba(7,5,12,.7) 100%), linear-gradient(115deg, rgba(27,12,38,.34), transparent 50%, rgba(17,9,27,.48)); }
-.journey-immersive__stage[data-chapter="portugal"] .journey-immersive__veil { background: linear-gradient(115deg, rgba(20,50,38,.13), transparent 55%, rgba(25,55,42,.42)); }
-.journey-immersive__stage[data-chapter="letter"] .journey-immersive__veil { background: radial-gradient(circle at 54% 46%, transparent 0 21%, rgba(71,43,85,.11) 61%, rgba(47,28,57,.42) 100%); }
-.journey-butterfly-video { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; mix-blend-mode: screen; opacity: 0; pointer-events: none; filter: saturate(.82) contrast(.96) brightness(.9); transform: scale(1.16); transition: opacity 1000ms ease, transform 1700ms cubic-bezier(.22, 1, .36, 1), filter 1000ms ease; }
-.journey-immersive__stage[data-chapter="butterfly"] .journey-butterfly-video { opacity: .82; filter: saturate(.98) contrast(1.04) brightness(1); transform: scale(1); }
-.journey-immersive__stage[data-chapter="music"] .journey-butterfly-video { opacity: .13; transform: scale(1.08); }
-.journey-immersive__stage[data-chapter="letter"] .journey-butterfly-video { opacity: .45; mix-blend-mode: soft-light; filter: saturate(.72) contrast(.95) brightness(1.16); transform: scale(1.04); }
 .journey-immersive__chrome { position: absolute; right: clamp(1.5rem, 7vw, 8rem); top: clamp(6.7rem, 12vh, 9rem); z-index: 6; display: flex; align-items: center; gap: .75rem; color: rgba(255,250,254,.78); font-size: .72rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
 .journey-immersive__chrome i { width: 2.6rem; height: 1px; background: currentColor; opacity: .65; }
 .journey-immersive__copy { position: absolute; left: clamp(1.5rem, 8vw, 9rem); top: 50%; z-index: 6; width: min(32rem, 56vw); color: #fffafe; transform: translateY(-50%); text-shadow: 0 .35rem 2rem rgba(10,5,16,.48); transition: color 900ms ease, transform 900ms cubic-bezier(.22, 1, .36, 1); }
@@ -58,14 +52,25 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .journey-immersive__copy h1 em { color: #e9cef4; font-weight: 400; }
 .journey-immersive__copy > p:last-child { max-width: 18rem; font-size: .93rem; letter-spacing: .04em; line-height: 1.65; opacity: .82; }
 .journey-immersive__eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
-.journey-immersive__stage[data-chapter="portugal"] .journey-immersive__copy { color: #fff9ed; transform: translate3d(0, -50%, 0); }
-.journey-immersive__stage[data-chapter="portugal"] .journey-immersive__copy h1 em { color: #f8d99c; }
-.journey-immersive__stage[data-chapter="letter"] .journey-immersive__copy { color: #302039; transform: translate3d(1.5rem, -50%, 0); text-shadow: 0 1px 0 rgba(255,255,255,.58); }
-.journey-immersive__stage[data-chapter="letter"] .journey-immersive__copy h1 em { color: #704a7c; }
-.journey-immersive__stage[data-chapter="letter"] .journey-immersive__chrome { color: rgba(48,32,57,.67); }
 .journey-immersive__scroll-hint { position: absolute; right: clamp(1.5rem, 7vw, 8rem); bottom: clamp(1.6rem, 5vh, 3rem); z-index: 6; display: flex; align-items: center; gap: .75rem; color: rgba(255,250,254,.62); font-size: .65rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .journey-immersive__scroll-hint i { display: inline-block; width: 2.9rem; height: 1px; background: currentColor; animation: long-line 1900ms ease-in-out infinite; transform-origin: left; }
-.journey-immersive__stage[data-chapter="letter"] .journey-immersive__scroll-hint { color: rgba(48,32,57,.62); }
+
+/* Each chapter cuts to one unfiltered original. Only the caption gets a backdrop. */
+.journey-shot { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; background: #191420; }
+.journey-shot--music { left: auto; right: 3%; width: 56%; top: 4.5rem; height: calc(100% - 4.5rem); object-fit: contain; background: none; }
+.journey-immersive__stage[data-chapter="music"] { background: #241b2a; }
+.journey-immersive__stage:not([data-chapter="grow"]) .journey-immersive__copy { top: auto; bottom: 7%; transform: none; width: fit-content; max-width: 40%; }
+.journey-immersive__stage:is([data-chapter="butterfly"],[data-chapter="portugal"],[data-chapter="letter"]) .journey-immersive__copy { padding: .9rem 1.15rem; border-radius: .45rem; background: rgba(24,18,29,.88); }
+.journey-immersive__stage:not([data-chapter="grow"]) .journey-immersive__copy h1 { font-size: clamp(2.2rem, 4.6vw, 5rem); line-height: .98; margin: .25em 0; }
+.journey-immersive__stage:not([data-chapter="grow"]) .journey-immersive__chrome,
+.journey-immersive__stage:not([data-chapter="grow"]) .journey-immersive__scroll-hint { text-shadow: 0 1px 4px #151018, 0 1px 10px #151018; }
+@media (max-aspect-ratio: 1/1) {
+  .journey-immersive__stage:not([data-chapter="grow"]) { min-height: 0; background: #191420; }
+  .journey-shot { left: 0; right: 0; width: 100%; top: 4.5rem; height: calc(100% - 4.5rem - 8rem); object-fit: contain; }
+  .journey-immersive__stage:not([data-chapter="grow"]) .journey-immersive__copy { left: 1.5rem; right: 1.5rem; bottom: 1rem; max-width: none; padding: 0; background: none; }
+  .journey-immersive__stage:not([data-chapter="grow"]) .journey-immersive__copy h1 { font-size: clamp(1.8rem, 7.5vw, 3.1rem); }
+  .journey-immersive__stage:not([data-chapter="grow"]) :is(.journey-immersive__chrome, .journey-immersive__scroll-hint) { display: none; }
+}
 
 /* Details: the place where the visitor can stay, listen and read after the journey. */
 .music-world { position: relative; overflow: hidden; background: radial-gradient(circle at 12% 15%, rgba(182,146,204,.27), transparent 26rem), radial-gradient(circle at 88% 72%, rgba(245,194,115,.16), transparent 22rem), linear-gradient(135deg, #21142c, #412652 54%, #1f1627); }
@@ -113,12 +118,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .journey-immersive__copy > p:last-child { max-width: 15rem; font-size: .83rem; }
   .journey-immersive__chrome { right: 1.5rem; top: 6.4rem; }
   .journey-immersive__scroll-hint { right: 1.5rem; bottom: 1.5rem; }
-  .journey-butterfly-video { object-position: 53% 50%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .scroll-reveal { opacity: 1; transform: none; }
-  .journey-butterfly-video { display: none; }
 }
