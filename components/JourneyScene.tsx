@@ -156,48 +156,6 @@ function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
 
 function LivingWorld({ scroll }: { scroll: ScrollRef }) {
   const tip = useMemo(() => new THREE.Vector3(), []);
-  const guitarMap = useTexture("/images/music/bella-with-guitar.png?v=2");
-  const forestMap = useTexture("/images/portugal-forest.jpg");
-  const music = useRef<THREE.Mesh>(null);
-  const forest = useRef<THREE.Mesh>(null);
-  const letter = useRef<THREE.Mesh>(null);
-
-  useEffect(() => {
-    [guitarMap, forestMap].forEach((texture) => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 4;
-    });
-  }, [guitarMap, forestMap]);
-
-  useFrame((state) => {
-    const progress = scroll.current;
-    const time = state.clock.getElapsedTime();
-    const musicMix = eased(progress, 0.38, 0.54);
-    const portugalMix = eased(progress, 0.57, 0.73);
-    const letterMix = eased(progress, 0.78, 0.96);
-
-    if (music.current) {
-      music.current.rotation.z = 0.1 - musicMix * 0.19 + Math.sin(time * 0.25) * 0.015;
-      music.current.rotation.y = -0.16 + musicMix * 0.2;
-      music.current.position.set(3.5 - musicMix * 1.65 - portugalMix * 3.0, -0.42 - portugalMix * 1.55, -0.55 - portugalMix * 0.5);
-      music.current.scale.setScalar(0.25 + musicMix * 1.0 - portugalMix * 0.3);
-      (music.current.material as THREE.MeshBasicMaterial).opacity = musicMix * (1 - letterMix * 0.72);
-    }
-
-    if (forest.current) {
-      forest.current.rotation.y = -0.09 + Math.sin(time * 0.18) * 0.01;
-      forest.current.position.set(0.18, -0.08, -2.45 + portugalMix * 1.48);
-      forest.current.scale.set(6.7 + portugalMix * 2.2, 4.8 + portugalMix * 1.95, 1);
-      (forest.current.material as THREE.MeshBasicMaterial).opacity = portugalMix * 0.98 * (1 - letterMix * 0.46);
-    }
-
-    if (letter.current) {
-      letter.current.position.set(0.5, -0.06, 0.25 + letterMix * 0.75);
-      letter.current.rotation.z = -0.07 + Math.sin(time * 0.18) * 0.014;
-      letter.current.scale.setScalar(0.35 + letterMix * 1.16);
-      (letter.current.material as THREE.MeshBasicMaterial).opacity = letterMix * 0.78;
-    }
-  });
 
   return <>
     <ambientLight intensity={1.85} />
@@ -207,26 +165,42 @@ function LivingWorld({ scroll }: { scroll: ScrollRef }) {
     <WateringCan scroll={scroll} tip={tip} />
     <WaterDrops scroll={scroll} tip={tip} />
     <FlowerPetals scroll={scroll} />
-    <mesh ref={forest}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial map={forestMap} transparent opacity={0} toneMapped={false} />
-    </mesh>
-    <mesh ref={music}>
-      <planeGeometry args={[4.05, 6.1]} />
-      <meshBasicMaterial map={guitarMap} transparent opacity={0} toneMapped={false} />
-    </mesh>
-    <mesh ref={letter}>
-      <planeGeometry args={[3.7, 4.65]} />
-      <meshBasicMaterial color="#fbf4ff" transparent opacity={0} />
-    </mesh>
   </>;
 }
 
-function CanvasWorld({ scroll }: { scroll: ScrollRef }) {
-  return <Canvas dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: "high-performance" }} camera={{ fov: 37, position: [0, 0, 8.1] }}>
+function CanvasWorld({ scroll, active }: { scroll: ScrollRef; active: boolean }) {
+  return <Canvas frameloop={active ? "always" : "never"} dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: "high-performance" }} camera={{ fov: 37, position: [0, 0, 8.1] }}>
     <CameraAndLight scroll={scroll} />
     <LivingWorld scroll={scroll} />
   </Canvas>;
+}
+
+const butterflyPoster = "/videos/butterfly-landing-poster.jpg";
+
+function ButterflyFilm() {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const film = ref.current;
+    if (!film) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let inView = false;
+    const sync = () => {
+      if (inView && !document.hidden && !motion.matches) void film.play().catch(() => {});
+      else film.pause();
+    };
+    const observer = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; sync(); });
+    observer.observe(film);
+    motion.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+      film.pause();
+    };
+  }, []);
+  return <video ref={ref} className="journey-shot journey-shot--film" poster={butterflyPoster}
+    src="/videos/butterfly-landing.mp4" muted playsInline loop preload="metadata" aria-hidden="true" />;
 }
 
 export function JourneyScene() {
@@ -260,11 +234,14 @@ export function JourneyScene() {
   const active = chapters[chapter];
   return <section id="top" ref={sectionRef} className="journey-immersive" aria-label="Bellumi’s Diary, an immersive journey">
     <div className="journey-immersive__stage" data-chapter={active.id}>
-      <div className="journey-immersive__canvas" aria-hidden="true"><CanvasWorld scroll={scrollProgress} /></div>
-      <div className="journey-immersive__veil" aria-hidden="true" />
-      <video className="journey-butterfly-video" muted autoPlay loop playsInline preload="metadata" aria-hidden="true">
-        <source src="/videos/butterfly-landing.mp4" type="video/mp4" />
-      </video>
+      <div className="journey-immersive__canvas" style={{ visibility: active.id === "grow" ? "visible" : "hidden" }} aria-hidden="true">
+        <CanvasWorld scroll={scrollProgress} active={active.id === "grow"} />
+      </div>
+      {/* Cut between opaque originals; a previous frame must never show through the next. */}
+      {active.id === "grow" ? <div className="journey-immersive__veil" aria-hidden="true" />
+        : active.id === "music" ? <img className="journey-shot journey-shot--music" src="/images/music/bella-with-guitar.png" alt="Bella with her hand-painted sunflower guitar" />
+        : active.id === "portugal" ? <img className="journey-shot journey-shot--portugal" src="/images/portugal-forest.jpg" alt="A sunlit forest path in Portugal" />
+        : <ButterflyFilm />}
       <div className="journey-immersive__chrome" aria-hidden="true"><span>{active.number}</span><i /><span>{active.label}</span></div>
       <div className="journey-immersive__copy">
         <p className="journey-immersive__eyebrow">{active.label}</p>
