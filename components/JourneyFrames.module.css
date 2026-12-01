@@ -1,0 +1,21 @@
+/* Each shot has its own opaque mount, including the margins around a portrait.
+   Only the incoming mount dissolves; unfaded originals never show a double exposure. */
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--diary-lilac);
+}
+.grow, .letter { background-color: var(--diary-lilac); }
+.butterfly, .music { background-color: var(--diary-beige); }
+.portugal { background-color: var(--diary-sage); }
+.hidden { visibility: hidden; }
+.current, .entering { z-index: 2; }
+.leaving { z-index: 1; }
+.entering { animation: dissolve ease-in-out both; }
+@keyframes dissolve { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .entering { animation: none; }
+  .leaving { visibility: hidden; }
+}

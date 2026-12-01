@@ -29,14 +29,14 @@ export function Music() {
   return <section id="music" className="music-world px-5 py-24 sm:px-10 lg:px-16 lg:py-36">
     <div className="mx-auto max-w-7xl">
       <ScrollReveal>
-        <p className="section-kicker text-[#e6d5ef]">01 — Music</p>
-        <h2 className="mt-9 font-[family-name:var(--font-display)] text-5xl leading-[.88] text-mist sm:text-7xl">The thing<br /><em className="font-normal text-[#ddc5e9]">I love.</em></h2>
+        <p className="section-kicker text-lilac-deep">01 — Music</p>
+        <h2 className="mt-9 font-[family-name:var(--font-display)] text-5xl leading-[.88] text-ink sm:text-7xl">The thing<br /><em className="font-normal text-lilac-deep">I love.</em></h2>
       </ScrollReveal>
 
       <div className="mt-14 grid items-start gap-10 lg:grid-cols-[1.1fr_.9fr] lg:gap-16">
         <ScrollReveal className="music-photo relative overflow-hidden rounded-[2rem] border-8 border-mist bg-lilac/20">
           <img src="/images/music/bella-with-guitar.png?v=2" alt="Bella playing her hand-painted sunflower guitar outdoors" className="aspect-[4/5] w-full object-cover lg:aspect-[3/4]" />
-          <p className="border-t border-lilac/15 bg-mist px-5 py-4 text-xs leading-5 text-ink/65">
+          <p className="border-t border-lilac/15 bg-mist px-5 py-4 text-xs leading-5 text-ink/75">
             Photo &amp; hand-painted guitar artwork by {" "}
             <a className="font-bold text-lilac-deep underline-offset-4 transition hover:underline" href="https://jcollins662.wixsite.com/jcphotography/30-days-diary?lightbox=dataItem-io1y9a60" target="_blank" rel="noreferrer">JC Photography</a>
           </p>
@@ -89,13 +89,13 @@ export function Music() {
               </span>
             )}
             <p className="sr-only" aria-live="polite">{hatPopId > 0 ? "A little coin for the hat — thank you." : ""}</p>
-            <p className="text-sm leading-6 text-ink/65">If you&apos;d like to leave a coin in my digital hat, thank you. Every contribution supports this journey.</p>
+            <p className="text-sm leading-6 text-ink/75">If you&apos;d like to leave a coin in my digital hat, thank you. Every contribution supports this journey.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <a onClick={celebrateSupport} className="rounded-full bg-lilac-deep px-4 py-3 text-center text-sm font-bold text-mist transition hover:-translate-y-0.5 hover:bg-ink" href={`${paypalMeBaseUrl}/1EUR`}>Leave €1</a>
               <a onClick={celebrateSupport} className="rounded-full border border-lilac-deep bg-mist px-4 py-3 text-center text-sm font-bold text-lilac-deep transition hover:-translate-y-0.5 hover:bg-lilac-deep hover:text-mist" href={`${paypalMeBaseUrl}/5EUR`}>Leave €5</a>
               <a onClick={celebrateSupport} className="rounded-full border border-lilac-deep bg-[#f0e6f6] px-4 py-3 text-center text-sm font-bold text-lilac-deep transition hover:-translate-y-0.5 hover:bg-lilac-deep hover:text-mist" href={paypalMeBaseUrl}>Choose an amount (from €1)</a>
             </div>
-            <p className="mt-4 text-xs leading-5 text-ink/50">Payments are handled securely by PayPal.</p>
+            <p className="mt-4 text-xs leading-5 text-ink/70">Payments are handled securely by PayPal.</p>
           </div>
         </ScrollReveal>
       </div>

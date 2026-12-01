@@ -5,6 +5,8 @@ import { Sparkles, useTexture } from "@react-three/drei";
 import gsap from "gsap";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import WateringCanFlower from "./WateringCanFlower";
+import styles from "./JourneyFrames.module.css";
 
 type ScrollRef = { current: number };
 
@@ -16,27 +18,21 @@ const chapters = [
   { id: "letter", number: "05", label: "A Letter for You", title: "Come a little closer.", note: "There is no rush here." },
 ] as const;
 
-const blend = (first: THREE.Color, second: THREE.Color, amount: number) => first.clone().lerp(second, amount);
 const eased = (value: number, start: number, end: number) => THREE.MathUtils.smoothstep(value, start, end);
+type ChapterId = typeof chapters[number]["id"];
+const dissolveMs = 360;
 
 function CameraAndLight({ scroll }: { scroll: ScrollRef }) {
   const { camera, scene } = useThree();
   const smooth = useRef(0);
-  const night = useMemo(() => new THREE.Color("#191025"), []);
-  const lilac = useMemo(() => new THREE.Color("#563567"), []);
-  const moss = useMemo(() => new THREE.Color("#355748"), []);
-  const paper = useMemo(() => new THREE.Color("#cab9d8"), []);
+  const [lilac, linen, background] = useMemo(() => [
+    new THREE.Color("#e2d4ed"), new THREE.Color("#f4eadd"), new THREE.Color(),
+  ], []);
 
   useFrame((_, delta) => {
     smooth.current = THREE.MathUtils.damp(smooth.current, scroll.current, 4.4, delta);
     const progress = smooth.current;
-    const background = progress < 0.43
-      ? blend(night, lilac, progress / 0.43)
-      : progress < 0.75
-        ? blend(lilac, moss, (progress - 0.43) / 0.32)
-        : blend(moss, paper, (progress - 0.75) / 0.25);
-
-    scene.background = background;
+    scene.background = background.lerpColors(lilac, linen, eased(progress, 0, 0.2) * 0.65);
     camera.position.x = Math.sin(progress * Math.PI * 1.65) * 0.42;
     camera.position.y = Math.cos(progress * Math.PI * 1.1) * 0.18;
     camera.position.z = 8.1 - progress * 2.85;
@@ -58,8 +54,10 @@ function WateringCan({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 })
     const fit = Math.min(1, state.size.width / state.size.height * 0.92);
     can.current.rotation.z = THREE.MathUtils.damp(can.current.rotation.z, 0.08 + water * 0.75, 4.6, delta);
     can.current.rotation.y = THREE.MathUtils.damp(can.current.rotation.y, -0.18, 4.6, delta);
-    can.current.position.set(1.35 * fit + leaving * 2.4, 1.04 + leaving * 1.4, 0.72);
-    can.current.scale.setScalar(fit * (1 - leaving * 0.44));
+    const wide = eased(fit, 0.55, 0.95);
+    // Let the can sit farther right without cropping its handle on narrow screens.
+    can.current.position.set(1.35 * fit + 0.06 + wide * 0.31 + leaving * 2.4, 1.04 + leaving * 1.4, 0.72);
+    can.current.scale.setScalar(fit * (0.90 + wide * 0.10) * (1 - leaving * 0.44));
     can.current.visible = leaving < 0.98;
     nozzle.current?.getWorldPosition(tip);
   });
@@ -69,6 +67,7 @@ function WateringCan({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 })
       <cylinderGeometry args={[0.66, 0.8, 1.2, 40]} />
       <meshStandardMaterial color="#caa5d8" roughness={0.28} metalness={0.2} />
     </mesh>
+    <WateringCanFlower />
     <mesh position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]}>
       <torusGeometry args={[0.55, 0.1, 12, 48]} />
       <meshStandardMaterial color="#e7d2ee" roughness={0.26} metalness={0.18} />
@@ -175,17 +174,27 @@ function CanvasWorld({ scroll, active }: { scroll: ScrollRef; active: boolean })
   </Canvas>;
 }
 
-const butterflyPoster = "/videos/butterfly-landing-poster.jpg";
+const films = {
+  butterfly: {
+    poster: "/videos/butterfly-landing-poster.jpg",
+    src: "/videos/butterfly-landing.mp4",
+  },
+  letter: {
+    poster: "/videos/come-a-little-closer-poster.jpg",
+    src: "/videos/come-a-little-closer.mp4",
+  },
+} as const;
 
-function ButterflyFilm() {
+function ChapterFilm({ chapter, playing }: { chapter: keyof typeof films; playing: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const { poster, src } = films[chapter];
   useEffect(() => {
     const film = ref.current;
     if (!film) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let inView = false;
     const sync = () => {
-      if (inView && !document.hidden && !motion.matches) void film.play().catch(() => {});
+      if (playing && inView && !document.hidden && !motion.matches) void film.play().catch(() => {});
       else film.pause();
     };
     const observer = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; sync(); });
@@ -198,20 +207,23 @@ function ButterflyFilm() {
       document.removeEventListener("visibilitychange", sync);
       film.pause();
     };
-  }, []);
-  return <video ref={ref} className="journey-shot journey-shot--film" poster={butterflyPoster}
-    src="/videos/butterfly-landing.mp4" muted playsInline loop preload="metadata" aria-hidden="true" />;
+  }, [playing]);
+  return <video ref={ref} className="journey-shot journey-shot--film" poster={poster}
+    src={src} muted playsInline loop preload="metadata" aria-hidden="true" />;
 }
 
 export function JourneyScene() {
   const sectionRef = useRef<HTMLElement>(null);
   const scrollProgress = useRef(0);
-  const [chapter, setChapter] = useState(0);
+  const [scene, setScene] = useState<{ current: number; previous: number | null }>({ current: 0, previous: null });
 
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
     const setProgress = gsap.quickTo(scrollProgress, "current", { duration: 0.48, ease: "power2.out" });
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let current = -1;
+    let settleTimer: number | undefined;
     const update = () => {
       const bounds = section.getBoundingClientRect();
       const distance = Math.max(section.offsetHeight - window.innerHeight, 1);
@@ -219,7 +231,15 @@ export function JourneyScene() {
       setProgress(progress);
       section.style.setProperty("--journey-progress", progress.toFixed(3));
       const nextChapter = Math.min(chapters.length - 1, Math.floor(progress * chapters.length));
-      setChapter((previous) => previous === nextChapter ? previous : nextChapter);
+      if (current === nextChapter) return;
+      window.clearTimeout(settleTimer);
+      const previous = current < 0 || motion.matches ? null : current;
+      current = nextChapter;
+      setScene({ current, previous });
+      if (previous !== null) {
+        // Finish on a clock, not on scroll distance: stopping here cannot leave two photos mixed.
+        settleTimer = window.setTimeout(() => setScene({ current: nextChapter, previous: null }), dissolveMs);
+      }
     };
     update();
     window.addEventListener("scroll", update, { passive: true });
@@ -227,21 +247,37 @@ export function JourneyScene() {
     return () => {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      window.clearTimeout(settleTimer);
       setProgress.tween?.kill();
     };
   }, []);
 
-  const active = chapters[chapter];
+  const active = chapters[scene.current];
+  const outgoing = scene.previous === null ? null : chapters[scene.previous].id;
+  const frameClass = (id: ChapterId) => [
+    styles.frame, styles[id],
+    id === active.id ? (outgoing ? styles.entering : styles.current) : id === outgoing ? styles.leaving : styles.hidden,
+  ].join(" ");
   return <section id="top" ref={sectionRef} className="journey-immersive" aria-label="Bellumi’s Diary, an immersive journey">
     <div className="journey-immersive__stage" data-chapter={active.id}>
-      <div className="journey-immersive__canvas" style={{ visibility: active.id === "grow" ? "visible" : "hidden" }} aria-hidden="true">
-        <CanvasWorld scroll={scrollProgress} active={active.id === "grow"} />
+      <div className={frameClass("grow")} style={{ animationDuration: `${dissolveMs}ms` }} aria-hidden="true">
+        <div className="journey-immersive__canvas">
+          <CanvasWorld scroll={scrollProgress} active={active.id === "grow" || outgoing === "grow"} />
+        </div>
+        <div className="journey-immersive__veil" />
       </div>
-      {/* Cut between opaque originals; a previous frame must never show through the next. */}
-      {active.id === "grow" ? <div className="journey-immersive__veil" aria-hidden="true" />
-        : active.id === "music" ? <img className="journey-shot journey-shot--music" src="/images/music/bella-with-guitar.png" alt="Bella with her hand-painted sunflower guitar" />
-        : active.id === "portugal" ? <img className="journey-shot journey-shot--portugal" src="/images/portugal-forest.jpg" alt="A sunlit forest path in Portugal" />
-        : <ButterflyFilm />}
+      {chapters.map(({ id }) => {
+        if (id === "grow") return null;
+        const visible = id === active.id || id === outgoing;
+        // Keep the photos ready between chapters; mount a video only when its shot is on screen.
+        const film = id === "butterfly" || id === "letter";
+        if (film && !visible) return null;
+        return <div key={id} className={frameClass(id)} style={{ animationDuration: `${dissolveMs}ms` }} aria-hidden={id !== active.id}>
+          {id === "music" ? <img className="journey-shot journey-shot--music" src="/images/music/bella-with-guitar.png?v=2" alt="Bella with her hand-painted sunflower guitar" />
+            : id === "portugal" ? <img className="journey-shot journey-shot--portugal" src="/images/portugal-forest.jpg" alt="A sunlit forest path in Portugal" />
+            : <ChapterFilm chapter={id} playing={id === active.id} />}
+        </div>;
+      })}
       <div className="journey-immersive__chrome" aria-hidden="true"><span>{active.number}</span><i /><span>{active.label}</span></div>
       <div className="journey-immersive__copy">
         <p className="journey-immersive__eyebrow">{active.label}</p>
