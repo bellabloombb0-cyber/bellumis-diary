@@ -27,16 +27,20 @@
 }
 .bloomCopy.bloomCopyVisible { opacity: 1; }
 .bloomCopy h1 {
-  font-size: clamp(2.4rem, 5vw, 5.2rem);
+  font-size: clamp(2.2rem, 3.8vw, 4.65rem);
   line-height: .96;
 }
 
+.openingCopy.openingCopy, .bloomCopy.bloomCopy {
+  top: auto;
+  bottom: 8%;
+  transform: none;
+}
+.openingCopy h1 { font-size: clamp(3rem, 6.1vw, 6.2rem); }
+
 @media (max-aspect-ratio: 1/1) {
   .journey.journey { height: 610svh; }
-  .bloomCopy.bloomCopy {
-    top: auto;
-    bottom: 10%;
-    transform: none;
-  }
+  .openingCopy.openingCopy, .bloomCopy.bloomCopy { bottom: 10%; }
+  .openingCopy h1 { font-size: clamp(3.1rem, 13vw, 5rem); }
   .bloomCopy h1 { font-size: clamp(2.1rem, 9.5vw, 4rem); }
 }

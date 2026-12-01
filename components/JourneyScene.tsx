@@ -24,7 +24,13 @@ const dissolveMs = 360;
 // The two opening beats share one canvas and one continuous timeline.
 const beatCount = chapters.length + 1;
 const openingProgress = (progress: number) => THREE.MathUtils.clamp(progress * beatCount / 2, 0, 1);
-const plantingSpot = { x: 0.34, y: -0.5, z: 0.26 };
+const plantingSpot = { x: 0, y: -0.5, z: 0.26 };
+const restingHeight = 0.20;
+const dewDrops = [
+  [-1.57, 0.78, 0.11], [-0.88, 1.56, 0.08], [0.51, 1.52, 0.12],
+  [1.32, 0.94, 0.16], [-1.30, -0.66, 0.09], [0.98, -0.96, 0.13],
+  [0.36, -1.60, 0.07],
+] as const;
 
 function CameraAndLight({ scroll }: { scroll: ScrollRef }) {
   const { camera, scene } = useThree();
@@ -38,7 +44,7 @@ function CameraAndLight({ scroll }: { scroll: ScrollRef }) {
     const opening = openingProgress(smooth.current);
     const progress = opening * 0.2;
     scene.background = background.lerpColors(lilac, linen, eased(opening, 0, 1) * 0.65);
-    camera.position.x = Math.sin(progress * Math.PI * 1.65) * 0.42;
+    camera.position.x = 0;
     camera.position.y = Math.cos(progress * Math.PI * 1.1) * 0.18;
     camera.position.z = 8.1 - progress * 2.85;
     camera.lookAt(0, 0, 0);
@@ -55,15 +61,14 @@ function WateringCan({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 })
     if (!can.current) return;
     const progress = openingProgress(scroll.current);
     const water = eased(progress, 0.06, 0.31);
-    const leaving = eased(progress, 0.53, 0.80);
+    const leaving = eased(progress, 0.47, 0.83);
     const fit = Math.min(1, state.size.width / state.size.height * 0.92);
     can.current.rotation.z = THREE.MathUtils.damp(can.current.rotation.z, 0.08 + water * 0.75, 4.6, delta);
     can.current.rotation.y = THREE.MathUtils.damp(can.current.rotation.y, -0.18, 4.6, delta);
     const wide = eased(fit, 0.55, 0.95);
-    // Rest beside the bloom, then lift the spout above it as the can tips.
-    const x = 1.35 * fit + 0.11 + wide * 0.60 + leaving * 2.4;
-    const restHeight = THREE.MathUtils.lerp(0.55, 0.43, wide);
-    const y = THREE.MathUtils.lerp(restHeight, 1.04, water) + leaving * 1.4;
+    // Center the whole silhouette, then make room for the flower under the spout.
+    const x = THREE.MathUtils.lerp(0.30 * fit, 1.51 * fit, water) + leaving * 2.6;
+    const y = THREE.MathUtils.lerp(restingHeight, 1.18, water) + leaving * 0.9;
     can.current.position.set(x, y, 0.72);
     can.current.scale.setScalar(fit * (0.83 + wide * 0.17) * (1 - leaving * 0.44));
     can.current.visible = leaving < 0.98;
@@ -126,6 +131,7 @@ function WaterDrops({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 }) 
 
 function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
   const bloom = useRef<THREE.Group>(null);
+  const dew = useRef<THREE.Group>(null);
   const flowerMap = useTexture("/images/passiflora-hero.jpeg");
   const petals = useMemo(() => Array.from({ length: 10 }, (_, index) => index), []);
 
@@ -137,16 +143,16 @@ function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
   useFrame((state) => {
     if (!bloom.current) return;
     const progress = openingProgress(scroll.current);
-    const growth = eased(progress, 0.46, 0.92);
+    const growth = eased(progress, 0.43, 0.92);
     const aspect = state.size.width / state.size.height;
     const wide = eased(aspect, 0.75, 1.5);
-    const maxScale = THREE.MathUtils.lerp(0.40, 0.66, wide);
-    const bloomHeight = THREE.MathUtils.lerp(0.53, 0.16, wide);
+    const maxScale = THREE.MathUtils.lerp(0.38, 0.65, wide);
     bloom.current.visible = growth > 0;
     bloom.current.rotation.z = -0.24 * (1 - growth);
     bloom.current.rotation.x = 0.32 * (1 - growth);
-    bloom.current.position.set(plantingSpot.x + wide * growth * 1.08, THREE.MathUtils.lerp(plantingSpot.y, bloomHeight, growth), plantingSpot.z);
+    bloom.current.position.set(plantingSpot.x, THREE.MathUtils.lerp(plantingSpot.y, restingHeight, growth), plantingSpot.z);
     bloom.current.scale.setScalar(growth * maxScale);
+    dew.current?.scale.setScalar(eased(progress, 0.52, 0.77));
   });
 
   return <group ref={bloom} visible={false}>
@@ -161,6 +167,172 @@ function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
       <circleGeometry args={[2.35, 72]} />
       <meshBasicMaterial map={flowerMap} transparent opacity={0.98} toneMapped={false} />
     </mesh>
+    <group ref={dew} position={[0, 0, 0.165]}>
+      {dewDrops.map(([x, y, radius]) => (
+        <group key={x} position={[x, y, 0]}>
+          <mesh scale={[radius, radius * 1.18, radius * 0.53]}>
+            <sphereGeometry args={[1, 16, 10]} />
+            <meshPhysicalMaterial color="#b4e1f7" transparent opacity={0.48} roughness={0.08} clearcoat={1} />
+          </mesh>
+          <mesh position={[-radius * 0.29, radius * 0.42, radius * 0.5]} scale={radius * 0.23}>
+            <sphereGeometry args={[1, 10, 8]} />
+            <meshBasicMaterial color="#fffaff" transparent opacity={0.92} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  </group>;
+}
+
+// Trace the photographed underwing in its source coordinates, then align its
+// root to the wing hinge. The photo itself supplies all the markings and detail.
+function makeWingTexture(source: CanvasImageSource) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 384;
+  const ctx = canvas.getContext("2d")!;
+  ctx.translate(229, 359);
+  ctx.transform(-0.57, -0.715, -0.715, 0.57, 0, 0);
+  ctx.translate(-27, -133);
+  ctx.beginPath();
+  ctx.moveTo(24, 108);
+  ctx.bezierCurveTo(58, 84, 112, 42, 149, 28);
+  ctx.bezierCurveTo(174, 16, 200, 28, 227, 22);
+  ctx.bezierCurveTo(256, 15, 279, 11, 315, 17);
+  ctx.bezierCurveTo(347, 21, 363, 34, 366, 61);
+  ctx.bezierCurveTo(369, 86, 354, 114, 340, 135);
+  ctx.bezierCurveTo(314, 179, 280, 226, 253, 246);
+  ctx.bezierCurveTo(239, 254, 226, 253, 209, 250);
+  ctx.bezierCurveTo(171, 246, 134, 241, 105, 235);
+  ctx.bezierCurveTo(83, 228, 65, 217, 51, 211);
+  ctx.bezierCurveTo(32, 192, 22, 163, 22, 138);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(source, 0, 0, 380, 270);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+// Clip the actual side profile, including the antenna and visible feet.
+function makeButterflyProfile(source: CanvasImageSource) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 528;
+  canvas.height = 270;
+  const ctx = canvas.getContext("2d")!;
+  const silhouette = new Path2D(
+    "M103 110 L113 106 L124 109 L138 107 L159 103 L171 109 C207 84 258 41 295 28 C320 16 344 28 373 22 C399 15 427 11 462 17 C493 20 508 35 512 60 C517 86 502 115 486 135 C460 177 426 226 400 246 C386 254 371 253 355 250 C317 246 280 242 252 235 C224 225 207 215 191 206 C175 201 165 205 151 199 L137 188 L126 167 L119 145 L109 141 L100 130 Z",
+  );
+  const details = new Path2D(
+    "M8 49 C16 45 29 54 46 63 C80 76 111 91 135 113 L129 119 C105 97 76 80 43 69 C26 64 13 64 8 59 Z M128 144 L137 151 L112 180 L80 224 L77 221 L107 178 Z M148 170 L148 179 L116 181 L111 180 L114 176 Z M165 166 L171 168 L183 243 L178 248 L175 224 Z M192 183 L197 185 L208 223 L203 225 Z",
+  );
+  ctx.save();
+  ctx.clip(silhouette);
+  ctx.drawImage(source, 0, 0, 528, 270);
+  ctx.restore();
+  ctx.clip(details);
+  ctx.drawImage(source, 0, 0, 528, 270);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
+  const model = useRef<THREE.Group>(null);
+  const flyingModel = useRef<THREE.Group>(null);
+  const perched = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>(null);
+  const nearWing = useRef<THREE.Group>(null);
+  const farWing = useRef<THREE.Group>(null);
+  const photo = useTexture("/images/butterfly-wing-6707.webp");
+  const wingMap = useMemo(() => makeWingTexture(photo.image as CanvasImageSource), [photo]);
+  const profilePhoto = useTexture("/images/butterfly-profile-6707.webp");
+  const profileMap = useMemo(() => makeButterflyProfile(profilePhoto.image as CanvasImageSource), [profilePhoto]);
+  useEffect(() => () => {
+    wingMap.dispose();
+    profileMap.dispose();
+  }, [wingMap, profileMap]);
+
+  const path = useMemo(() => new THREE.CubicBezierCurve3(
+    new THREE.Vector3(-3.8, 1.9, 0.05),
+    new THREE.Vector3(-2.2, 0.25, 1.28),
+    new THREE.Vector3(-0.49, 1.6, 0.94),
+    new THREE.Vector3(0.31, 0.56, 0.53),
+  ), []);
+  const position = useMemo(() => new THREE.Vector3(), []);
+  const antennae = useMemo(() => [-1, 1].map((side) => new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(0.29, side * 0.04, 0.02),
+    new THREE.Vector3(0.41, side * 0.18, 0.09),
+    new THREE.Vector3(0.54, side * 0.19, 0.22),
+  )), []);
+  const feet = useMemo(() => [-1, 1].flatMap((side) => [-0.12, 0.06, 0.18].map((x) =>
+    new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(x, side * 0.025, -0.02),
+      new THREE.Vector3(x + 0.037, side * 0.15, -0.14),
+      new THREE.Vector3(x + 0.066, side * 0.14, -0.30),
+    ),
+  )), []);
+
+  useFrame(({ clock }) => {
+    if (!model.current || !nearWing.current || !farWing.current || !flyingModel.current || !perched.current) return;
+    const progress = openingProgress(scroll.current);
+    const flight = eased(progress, 0.59, 0.91);
+    const landing = eased(progress, 0.82, 0.92);
+    const flying = 1 - landing;
+    const flap = Math.sin(clock.getElapsedTime() * 31);
+    path.getPoint(flight, position);
+    position.y += Math.sin(flight * Math.PI * 4) * 0.085 * flying;
+    model.current.visible = progress > 0.59;
+    model.current.position.copy(position);
+    model.current.rotation.set(0.13 + flying * flap * 0.14, 0.11, -0.22 + flying * 0.32);
+    model.current.scale.setScalar(THREE.MathUtils.lerp(0.52, 0.64, flight));
+    nearWing.current.rotation.x = THREE.MathUtils.lerp(0.15 + flap * 1.02, 0.39, landing);
+    farWing.current.rotation.x = THREE.MathUtils.lerp(-0.15 - flap * 1.02, -1.57, landing);
+    const photoReveal = eased(progress, 0.88, 0.96);
+    perched.current.visible = photoReveal > 0;
+    perched.current.material.opacity = photoReveal;
+    flyingModel.current.visible = photoReveal < 1;
+    if (flyingModel.current.visible) {
+      flyingModel.current.traverse((object) => {
+        if (object instanceof THREE.Mesh) object.material.opacity = 1 - photoReveal;
+      });
+    }
+  });
+
+  return <group ref={model} visible={false}>
+    <mesh ref={perched} position={[-0.27, 0.10, 0.03]} rotation={[0, Math.PI, 0.12]} visible={false} renderOrder={4}>
+      <planeGeometry args={[1.46, 1.46 * 270 / 528]} />
+      <meshBasicMaterial map={profileMap} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+    </mesh>
+    <group ref={flyingModel}>
+    {[nearWing, farWing].map((wing, index) => (
+      <group ref={wing} key={index}>
+        <mesh position={[-0.117, index === 0 ? 0.54 : -0.54, 0]} rotation={[index * Math.PI, 0, 0]}>
+          <planeGeometry args={[1.22, 1.13]} />
+          <meshBasicMaterial map={wingMap} transparent side={THREE.DoubleSide} alphaTest={0.04} toneMapped={false} />
+        </mesh>
+      </group>
+    ))}
+    <mesh rotation={[0, 0, Math.PI / 2]}>
+      <capsuleGeometry args={[0.042, 0.5, 6, 10]} />
+      <meshStandardMaterial color="#66583e" transparent roughness={0.84} />
+    </mesh>
+    <mesh position={[0.28, 0, 0.02]}>
+      <sphereGeometry args={[0.058, 12, 8]} />
+      <meshStandardMaterial color="#554b37" transparent roughness={0.72} />
+    </mesh>
+    {antennae.map((curve, index) => (
+      <mesh key={index}>
+        <tubeGeometry args={[curve, 10, 0.008, 5, false]} />
+        <meshStandardMaterial color="#514a35" transparent roughness={0.8} />
+      </mesh>
+    ))}
+    {feet.map((curve, index) => (
+      <mesh key={index}>
+        <tubeGeometry args={[curve, 6, 0.006, 4, false]} />
+        <meshStandardMaterial color="#655b45" transparent roughness={0.85} />
+      </mesh>
+    ))}
+    </group>
   </group>;
 }
 
@@ -175,6 +347,7 @@ function LivingWorld({ scroll }: { scroll: ScrollRef }) {
     <WateringCan scroll={scroll} tip={tip} />
     <WaterDrops scroll={scroll} tip={tip} />
     <FlowerPetals scroll={scroll} />
+    <LandingButterfly scroll={scroll} />
   </>;
 }
 
@@ -304,7 +477,7 @@ export function JourneyScene() {
         <div className={`journey-immersive__copy ${styles.bloomCopy} ${openingBeat === "caption" ? styles.bloomCopyVisible : ""}`} aria-hidden={openingBeat !== "caption"}>
           <h1>A little water.<br /><em>A little patience.</em></h1>
         </div>
-      ) : <div className="journey-immersive__copy">
+      ) : <div className={`journey-immersive__copy ${active.id === "grow" ? styles.openingCopy : ""}`}>
         <p className="journey-immersive__eyebrow">{active.label}</p>
         <h1>{active.id === "grow" ? <><span>Bellumi’s</span><em>Diary</em></> : active.title}</h1>
         {active.note ? <p>{active.note}</p> : null}
