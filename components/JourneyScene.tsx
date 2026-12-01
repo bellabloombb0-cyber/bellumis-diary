@@ -56,10 +56,11 @@ function WateringCan({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 })
     can.current.rotation.y = THREE.MathUtils.damp(can.current.rotation.y, -0.18, 4.6, delta);
     const wide = eased(fit, 0.55, 0.95);
     // Rest beside the bloom, then lift the spout above it as the can tips.
-    const x = 1.35 * fit + 0.07 + wide * 0.44 + leaving * 2.4;
-    const y = 0.025 + water * 1.015 + leaving * 1.4;
+    const x = 1.35 * fit + 0.11 + wide * 0.60 + leaving * 2.4;
+    const restHeight = THREE.MathUtils.lerp(0.55, 0.43, wide);
+    const y = THREE.MathUtils.lerp(restHeight, 1.04, water) + leaving * 1.4;
     can.current.position.set(x, y, 0.72);
-    can.current.scale.setScalar(fit * (0.90 + wide * 0.10) * (1 - leaving * 0.44));
+    can.current.scale.setScalar(fit * (0.83 + wide * 0.17) * (1 - leaving * 0.44));
     can.current.visible = leaving < 0.98;
     nozzle.current?.getWorldPosition(tip);
   });
