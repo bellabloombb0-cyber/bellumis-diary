@@ -11,16 +11,20 @@ import styles from "./JourneyFrames.module.css";
 type ScrollRef = { current: number };
 
 const chapters = [
-  { id: "grow", number: "01", label: "Bellumi’s Diary", title: "Growing something true.", note: "A little water. A little patience." },
-  { id: "butterfly", number: "02", label: "The way opens", title: "Follow what feels alive.", note: "Let it lead you." },
-  { id: "music", number: "03", label: "Music", title: "The thing I love.", note: "A song can be a home." },
-  { id: "portugal", number: "04", label: "Portugal", title: "The place I grew up.", note: "Light, wild nature, home." },
-  { id: "letter", number: "05", label: "A Letter for You", title: "Come a little closer.", note: "There is no rush here." },
+  { id: "grow", number: "01", label: "Bellumi’s Diary", title: "Bellumi’s Diary", note: "" },
+  { id: "butterfly", number: "03", label: "The way opens", title: "Follow what feels alive.", note: "Let it lead you." },
+  { id: "music", number: "04", label: "Music", title: "The thing I love.", note: "A song can be a home." },
+  { id: "portugal", number: "05", label: "Portugal", title: "The place I grew up.", note: "Light, wild nature, home." },
+  { id: "letter", number: "06", label: "A Letter for You", title: "Come a little closer.", note: "There is no rush here." },
 ] as const;
 
 const eased = (value: number, start: number, end: number) => THREE.MathUtils.smoothstep(value, start, end);
 type ChapterId = typeof chapters[number]["id"];
 const dissolveMs = 360;
+// The two opening beats share one canvas and one continuous timeline.
+const beatCount = chapters.length + 1;
+const openingProgress = (progress: number) => THREE.MathUtils.clamp(progress * beatCount / 2, 0, 1);
+const plantingSpot = { x: 0.34, y: -0.5, z: 0.26 };
 
 function CameraAndLight({ scroll }: { scroll: ScrollRef }) {
   const { camera, scene } = useThree();
@@ -31,8 +35,9 @@ function CameraAndLight({ scroll }: { scroll: ScrollRef }) {
 
   useFrame((_, delta) => {
     smooth.current = THREE.MathUtils.damp(smooth.current, scroll.current, 4.4, delta);
-    const progress = smooth.current;
-    scene.background = background.lerpColors(lilac, linen, eased(progress, 0, 0.2) * 0.65);
+    const opening = openingProgress(smooth.current);
+    const progress = opening * 0.2;
+    scene.background = background.lerpColors(lilac, linen, eased(opening, 0, 1) * 0.65);
     camera.position.x = Math.sin(progress * Math.PI * 1.65) * 0.42;
     camera.position.y = Math.cos(progress * Math.PI * 1.1) * 0.18;
     camera.position.z = 8.1 - progress * 2.85;
@@ -48,9 +53,9 @@ function WateringCan({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 })
 
   useFrame((state, delta) => {
     if (!can.current) return;
-    const progress = scroll.current;
-    const water = eased(progress, 0.02, 0.15);
-    const leaving = eased(progress, 0.28, 0.4);
+    const progress = openingProgress(scroll.current);
+    const water = eased(progress, 0.06, 0.31);
+    const leaving = eased(progress, 0.53, 0.80);
     const fit = Math.min(1, state.size.width / state.size.height * 0.92);
     can.current.rotation.z = THREE.MathUtils.damp(can.current.rotation.z, 0.08 + water * 0.75, 4.6, delta);
     can.current.rotation.y = THREE.MathUtils.damp(can.current.rotation.y, -0.18, 4.6, delta);
@@ -99,8 +104,8 @@ function WaterDrops({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 }) 
   })), []);
 
   useFrame((state) => {
-    const progress = scroll.current;
-    const pouring = eased(progress, 0.015, 0.11) * (1 - eased(progress, 0.27, 0.38));
+    const progress = openingProgress(scroll.current);
+    const pouring = eased(progress, 0.19, 0.32) * (1 - eased(progress, 0.47, 0.59));
     const time = state.clock.getElapsedTime();
 
     drops.current.forEach((drop, index) => {
@@ -108,7 +113,7 @@ function WaterDrops({ scroll, tip }: { scroll: ScrollRef; tip: THREE.Vector3 }) 
       const detail = droplets[index];
       const flow = (time * 0.9 + detail.delay) % 1;
       drop.visible = pouring > 0.02;
-      drop.position.set(tip.x * (1 - flow) + flow * detail.x, THREE.MathUtils.lerp(tip.y, -0.25, flow * flow), THREE.MathUtils.lerp(tip.z, 0.26, flow) + flow * detail.z);
+      drop.position.set(THREE.MathUtils.lerp(tip.x, plantingSpot.x + detail.x, flow), THREE.MathUtils.lerp(tip.y, plantingSpot.y, flow * flow), THREE.MathUtils.lerp(tip.z, plantingSpot.z, flow) + flow * detail.z);
       drop.scale.setScalar((0.018 + (1 - flow) * 0.018) * pouring);
     });
   });
@@ -129,19 +134,22 @@ function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
     flowerMap.anisotropy = 4;
   }, [flowerMap]);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     if (!bloom.current) return;
-    const progress = scroll.current;
-    const growth = eased(progress, 0.06, 0.34);
-    const music = eased(progress, 0.38, 0.55);
-    const portugal = eased(progress, 0.58, 0.73);
-    bloom.current.rotation.z += delta * 0.06;
-    bloom.current.rotation.x = Math.sin(state.clock.getElapsedTime() * 0.28) * 0.04 - music * 0.16;
-    bloom.current.position.set(-music * 1.85 - portugal * 0.85, -0.06 + portugal * 1.15, 0.12 - portugal * 0.9);
-    bloom.current.scale.setScalar(0.16 + growth * 1.1 - music * 0.25 - portugal * 0.22);
+    const progress = openingProgress(scroll.current);
+    const growth = eased(progress, 0.46, 0.92);
+    const aspect = state.size.width / state.size.height;
+    const wide = eased(aspect, 0.75, 1.5);
+    const maxScale = THREE.MathUtils.lerp(0.40, 0.66, wide);
+    const bloomHeight = THREE.MathUtils.lerp(0.53, 0.16, wide);
+    bloom.current.visible = growth > 0;
+    bloom.current.rotation.z = -0.24 * (1 - growth);
+    bloom.current.rotation.x = 0.32 * (1 - growth);
+    bloom.current.position.set(plantingSpot.x + wide * growth * 1.08, THREE.MathUtils.lerp(plantingSpot.y, bloomHeight, growth), plantingSpot.z);
+    bloom.current.scale.setScalar(growth * maxScale);
   });
 
-  return <group ref={bloom}>
+  return <group ref={bloom} visible={false}>
     {petals.map((index) => {
       const angle = (index / petals.length) * Math.PI * 2;
       return <mesh key={index} position={[Math.cos(angle) * 2.48, Math.sin(angle) * 2.48, -0.44]} rotation={[0, 0, angle]} scale={[0.64, 1.35, 0.25]}>
@@ -219,6 +227,7 @@ export function JourneyScene() {
   const sectionRef = useRef<HTMLElement>(null);
   const scrollProgress = useRef(0);
   const [scene, setScene] = useState<{ current: number; previous: number | null }>({ current: 0, previous: null });
+  const [openingBeat, setOpeningBeat] = useState<"water" | "bloom" | "caption">("water");
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -226,14 +235,22 @@ export function JourneyScene() {
     const setProgress = gsap.quickTo(scrollProgress, "current", { duration: 0.48, ease: "power2.out" });
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let current = -1;
+    let beat: typeof openingBeat = "water";
     let settleTimer: number | undefined;
     const update = () => {
       const bounds = section.getBoundingClientRect();
       const distance = Math.max(section.offsetHeight - window.innerHeight, 1);
       const progress = THREE.MathUtils.clamp(-bounds.top / distance, 0, 1);
-      setProgress(progress);
+      if (motion.matches) scrollProgress.current = progress;
+      else setProgress(progress);
       section.style.setProperty("--journey-progress", progress.toFixed(3));
-      const nextChapter = Math.min(chapters.length - 1, Math.floor(progress * chapters.length));
+      const step = Math.min(beatCount - 1, Math.floor(progress * beatCount));
+      const nextChapter = Math.max(0, step - 1);
+      const nextBeat = step === 0 ? "water" : openingProgress(progress) < 0.63 ? "bloom" : "caption";
+      if (nextBeat !== beat) {
+        beat = nextBeat;
+        setOpeningBeat(nextBeat);
+      }
       if (current === nextChapter) return;
       window.clearTimeout(settleTimer);
       const previous = current < 0 || motion.matches ? null : current;
@@ -257,12 +274,13 @@ export function JourneyScene() {
 
   const active = chapters[scene.current];
   const outgoing = scene.previous === null ? null : chapters[scene.previous].id;
+  const showBloom = active.id === "grow" && openingBeat !== "water";
   const frameClass = (id: ChapterId) => [
     styles.frame, styles[id],
     id === active.id ? (outgoing ? styles.entering : styles.current) : id === outgoing ? styles.leaving : styles.hidden,
   ].join(" ");
-  return <section id="top" ref={sectionRef} className="journey-immersive" aria-label="Bellumi’s Diary, an immersive journey">
-    <div className="journey-immersive__stage" data-chapter={active.id}>
+  return <section id="top" ref={sectionRef} className={`journey-immersive ${styles.journey}`} aria-label="Bellumi’s Diary, an immersive journey">
+    <div className="journey-immersive__stage" data-chapter={active.id} data-opening={active.id === "grow" ? openingBeat : undefined}>
       <div className={frameClass("grow")} style={{ animationDuration: `${dissolveMs}ms` }} aria-hidden="true">
         <div className="journey-immersive__canvas">
           <CanvasWorld scroll={scrollProgress} active={active.id === "grow" || outgoing === "grow"} />
@@ -281,14 +299,17 @@ export function JourneyScene() {
             : <ChapterFilm chapter={id} playing={id === active.id} />}
         </div>;
       })}
-      <div className="journey-immersive__chrome" aria-hidden="true"><span>{active.number}</span><i /><span>{active.label}</span></div>
-      <div className="journey-immersive__copy">
+      <div className="journey-immersive__chrome" aria-hidden="true"><span>{showBloom ? "02" : active.number}</span><i /><span>{showBloom ? "In bloom" : active.label}</span></div>
+      {showBloom ? (
+        <div className={`journey-immersive__copy ${styles.bloomCopy} ${openingBeat === "caption" ? styles.bloomCopyVisible : ""}`} aria-hidden={openingBeat !== "caption"}>
+          <h1>A little water.<br /><em>A little patience.</em></h1>
+        </div>
+      ) : <div className="journey-immersive__copy">
         <p className="journey-immersive__eyebrow">{active.label}</p>
         <h1>{active.id === "grow" ? <><span>Bellumi’s</span><em>Diary</em></> : active.title}</h1>
-        <p>{active.note}</p>
-      </div>
+        {active.note ? <p>{active.note}</p> : null}
+      </div>}
       <div className="journey-immersive__scroll-hint" aria-hidden="true"><span>Scroll to wander</span><i /></div>
-      <p className="sr-only">{active.title}</p>
     </div>
   </section>;
 }

@@ -19,3 +19,24 @@
   .entering { animation: none; }
   .leaving { visibility: hidden; }
 }
+
+.journey.journey { height: 700svh; }
+.bloomCopy {
+  opacity: 0;
+  transition: opacity 450ms ease;
+}
+.bloomCopy.bloomCopyVisible { opacity: 1; }
+.bloomCopy h1 {
+  font-size: clamp(2.4rem, 5vw, 5.2rem);
+  line-height: .96;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .journey.journey { height: 610svh; }
+  .bloomCopy.bloomCopy {
+    top: auto;
+    bottom: 10%;
+    transform: none;
+  }
+  .bloomCopy h1 { font-size: clamp(2.1rem, 9.5vw, 4rem); }
+}
