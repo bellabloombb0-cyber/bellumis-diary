@@ -26,7 +26,6 @@ const butterflyCaptionStart = 0.71;
 // Land before the next chapter begins. That leaves a calm, readable pause on
 // the flower instead of blending the landing into the following film shot.
 const butterflyLandingStart = 0.73;
-const butterflyProfileStart = 0.81;
 const butterflyLandingEnd = 0.89;
 // The two opening beats share one canvas and one continuous timeline.
 const beatCount = chapters.length + 1;
@@ -191,36 +190,6 @@ function FlowerPetals({ scroll }: { scroll: ScrollRef }) {
   </group>;
 }
 
-// Trace the photographed underwing in its source coordinates, then align its
-// root to the wing hinge. The photo itself supplies all the markings and detail.
-function makeWingTexture(source: CanvasImageSource) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 384;
-  const ctx = canvas.getContext("2d")!;
-  ctx.translate(229, 359);
-  ctx.transform(-0.57, -0.715, -0.715, 0.57, 0, 0);
-  ctx.translate(-27, -133);
-  ctx.beginPath();
-  ctx.moveTo(24, 108);
-  ctx.bezierCurveTo(58, 84, 112, 42, 149, 28);
-  ctx.bezierCurveTo(174, 16, 200, 28, 227, 22);
-  ctx.bezierCurveTo(256, 15, 279, 11, 315, 17);
-  ctx.bezierCurveTo(347, 21, 363, 34, 366, 61);
-  ctx.bezierCurveTo(369, 86, 354, 114, 340, 135);
-  ctx.bezierCurveTo(314, 179, 280, 226, 253, 246);
-  ctx.bezierCurveTo(239, 254, 226, 253, 209, 250);
-  ctx.bezierCurveTo(171, 246, 134, 241, 105, 235);
-  ctx.bezierCurveTo(83, 228, 65, 217, 51, 211);
-  ctx.bezierCurveTo(32, 192, 22, 163, 22, 138);
-  ctx.closePath();
-  ctx.clip();
-  ctx.drawImage(source, 0, 0, 380, 270);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
 // Clip the actual side profile, including the antenna and visible feet.
 function makeButterflyProfile(source: CanvasImageSource) {
   const canvas = document.createElement("canvas");
@@ -245,19 +214,10 @@ function makeButterflyProfile(source: CanvasImageSource) {
 }
 
 function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
-  const model = useRef<THREE.Group>(null);
-  const flyingModel = useRef<THREE.Group>(null);
-  const perched = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>(null);
-  const nearWing = useRef<THREE.Group>(null);
-  const farWing = useRef<THREE.Group>(null);
-  const photo = useTexture("/images/butterfly-wing-6707.webp");
-  const wingMap = useMemo(() => makeWingTexture(photo.image as CanvasImageSource), [photo]);
+  const butterfly = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>(null);
   const profilePhoto = useTexture("/images/butterfly-profile-6707.webp");
   const profileMap = useMemo(() => makeButterflyProfile(profilePhoto.image as CanvasImageSource), [profilePhoto]);
-  useEffect(() => () => {
-    wingMap.dispose();
-    profileMap.dispose();
-  }, [wingMap, profileMap]);
+  useEffect(() => () => profileMap.dispose(), [profileMap]);
 
   const path = useMemo(() => new THREE.CubicBezierCurve3(
     new THREE.Vector3(-3.8, 1.9, 0.05),
@@ -266,93 +226,28 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
     new THREE.Vector3(0.31, 0.56, 0.53),
   ), []);
   const position = useMemo(() => new THREE.Vector3(), []);
-  const antennae = useMemo(() => [-1, 1].map((side) => new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(0.29, side * 0.04, 0.02),
-    new THREE.Vector3(0.41, side * 0.18, 0.09),
-    new THREE.Vector3(0.54, side * 0.19, 0.22),
-  )), []);
-  const feet = useMemo(() => [-1, 1].flatMap((side) => [-0.12, 0.06, 0.18].map((x) =>
-    new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(x, side * 0.025, -0.02),
-      new THREE.Vector3(x + 0.037, side * 0.15, -0.14),
-      new THREE.Vector3(x + 0.066, side * 0.14, -0.30),
-    ),
-  )), []);
 
-  useFrame(({ clock }, delta) => {
-    if (!model.current || !nearWing.current || !farWing.current || !flyingModel.current || !perched.current) return;
+  useFrame(({ clock }) => {
+    if (!butterfly.current) return;
     const progress = openingProgress(scroll.current);
-    // Keep the complete landing on the scroll timeline. The old time-based
-    // settle could finish after a fast swipe, which made the photo appear to
-    // jump into place. Now the flight, folded wings and resting photograph
-    // always share one continuous position and one exact scroll moment.
     const landing = eased(progress, butterflyLandingStart, butterflyLandingEnd);
     const flightProgress = eased(progress, butterflyFlightStart, butterflyLandingEnd);
     const flight = THREE.MathUtils.lerp(flightProgress * 0.965, 1, landing);
-    const flying = 1 - eased(progress, 0.69, 0.85);
-    const fold = eased(flight, 0.80, 1);
-    const flap = Math.sin(clock.getElapsedTime() * 27);
+    const moving = 1 - landing;
+    const entrance = eased(progress, butterflyFlightStart, butterflyFlightStart + 0.055);
     path.getPoint(flight, position);
-    position.y += Math.sin(flight * Math.PI * 4) * 0.085 * flying;
-    model.current.visible = progress > butterflyFlightStart;
-    model.current.position.copy(position);
-    model.current.rotation.set(0.13 + flying * flap * 0.14, 0.11, -0.22 + flying * 0.32);
-    model.current.scale.setScalar(THREE.MathUtils.lerp(0.52, 0.64, flight));
-    // Keep the near wing readable instead of turning it nearly edge-on.
-    nearWing.current.rotation.x = 0.15 + flap * 1.02 * flying + fold * 0.31;
-    farWing.current.rotation.x = -0.15 - flap * 1.02 * flying - fold * 1.07;
-
-    // The real butterfly waits until the illustrated wings are almost folded,
-    // then takes over in the exact same group/position during the final part
-    // of the landing. This keeps the silhouette calm and avoids a second,
-    // delayed animation after the visitor has stopped scrolling.
-    const photoReveal = eased(progress, butterflyProfileStart, butterflyLandingEnd);
-    perched.current.visible = photoReveal > 0;
-    perched.current.material.opacity = photoReveal;
-    flyingModel.current.visible = photoReveal < 1;
-    if (flyingModel.current.visible) {
-      flyingModel.current.traverse((object) => {
-        if (object instanceof THREE.Mesh) object.material.opacity = 1 - photoReveal;
-      });
-    }
+    position.y += Math.sin(clock.getElapsedTime() * 3.4 + flight * 8) * 0.055 * moving;
+    butterfly.current.visible = entrance > 0;
+    butterfly.current.position.copy(position).add(new THREE.Vector3(-0.089, 0.055, 0.03));
+    butterfly.current.rotation.set(0, Math.PI, 0.12 + Math.sin(clock.getElapsedTime() * 3.4) * 0.035 * moving);
+    butterfly.current.scale.setScalar(THREE.MathUtils.lerp(0.79, 1, flight));
+    butterfly.current.material.opacity = entrance;
   });
 
-  return <group ref={model} visible={false}>
-    <mesh ref={perched} position={[-0.089, 0.055, 0.03]} rotation={[0, Math.PI, 0.12]} visible={false} renderOrder={4}>
-      <planeGeometry args={[1.46, 1.46 * 270 / 528]} />
-      <meshBasicMaterial map={profileMap} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
-    </mesh>
-    <group ref={flyingModel}>
-    {[nearWing, farWing].map((wing, index) => (
-      <group ref={wing} key={index}>
-        <mesh position={[-0.117, index === 0 ? 0.54 : -0.54, 0]} rotation={[index * Math.PI, 0, 0]}>
-          <planeGeometry args={[1.22, 1.13]} />
-          <meshBasicMaterial map={wingMap} transparent side={THREE.DoubleSide} alphaTest={0.04} toneMapped={false} />
-        </mesh>
-      </group>
-    ))}
-    <mesh rotation={[0, 0, Math.PI / 2]}>
-      <capsuleGeometry args={[0.042, 0.5, 6, 10]} />
-      <meshStandardMaterial color="#66583e" transparent roughness={0.84} />
-    </mesh>
-    <mesh position={[0.28, 0, 0.02]}>
-      <sphereGeometry args={[0.058, 12, 8]} />
-      <meshStandardMaterial color="#554b37" transparent roughness={0.72} />
-    </mesh>
-    {antennae.map((curve, index) => (
-      <mesh key={index}>
-        <tubeGeometry args={[curve, 10, 0.008, 5, false]} />
-        <meshStandardMaterial color="#514a35" transparent roughness={0.8} />
-      </mesh>
-    ))}
-    {feet.map((curve, index) => (
-      <mesh key={index}>
-        <tubeGeometry args={[curve, 6, 0.006, 4, false]} />
-        <meshStandardMaterial color="#655b45" transparent roughness={0.85} />
-      </mesh>
-    ))}
-    </group>
-  </group>;
+  return <mesh ref={butterfly} visible={false} renderOrder={4}>
+    <planeGeometry args={[1.46, 1.46 * 270 / 528]} />
+    <meshBasicMaterial map={profileMap} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+  </mesh>;
 }
 
 function LivingWorld({ scroll }: { scroll: ScrollRef }) {
