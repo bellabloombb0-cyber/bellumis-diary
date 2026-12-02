@@ -21,6 +21,10 @@ const chapters = [
 const eased = (value: number, start: number, end: number) => THREE.MathUtils.smoothstep(value, start, end);
 type ChapterId = typeof chapters[number]["id"];
 const dissolveMs = 360;
+const butterflyFlightStart = 0.59;
+const butterflyCaptionStart = 0.71;
+const butterflyTouchdown = 0.89;
+const landingBlendSeconds = 0.12;
 // The two opening beats share one canvas and one continuous timeline.
 const beatCount = chapters.length + 1;
 const openingProgress = (progress: number) => THREE.MathUtils.clamp(progress * beatCount / 2, 0, 1);
@@ -240,6 +244,7 @@ function makeButterflyProfile(source: CanvasImageSource) {
 function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
   const model = useRef<THREE.Group>(null);
   const flyingModel = useRef<THREE.Group>(null);
+  const landingBlend = useRef(0);
   const perched = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>(null);
   const nearWing = useRef<THREE.Group>(null);
   const farWing = useRef<THREE.Group>(null);
@@ -272,24 +277,30 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
     ),
   )), []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     if (!model.current || !nearWing.current || !farWing.current || !flyingModel.current || !perched.current) return;
     const progress = openingProgress(scroll.current);
-    const flight = eased(progress, 0.59, 0.895);
-    const landing = eased(progress, 0.80, 0.90);
-    const fold = eased(progress, 0.84, 0.926);
+    const flight = eased(progress, butterflyFlightStart, butterflyTouchdown);
+    const landing = eased(progress, 0.80, butterflyTouchdown);
+    const fold = eased(progress, 0.84, butterflyTouchdown);
     const flying = 1 - landing;
     const flap = Math.sin(clock.getElapsedTime() * 31);
     path.getPoint(flight, position);
     position.y += Math.sin(flight * Math.PI * 4) * 0.085 * flying;
-    model.current.visible = progress > 0.59;
+    model.current.visible = progress > butterflyFlightStart;
     model.current.position.copy(position);
     model.current.rotation.set(0.13 + flying * flap * 0.14, 0.11, -0.22 + flying * 0.32);
     model.current.scale.setScalar(THREE.MathUtils.lerp(0.52, 0.64, flight));
-    // Let the flap settle into a compact side profile before the photograph takes over.
-    nearWing.current.rotation.x = 0.15 + flap * 1.02 * flying + fold * 0.87;
-    farWing.current.rotation.x = -0.15 - flap * 1.02 * flying - fold * 1.42;
-    const photoReveal = eased(progress, 0.916, 0.969);
+    // Keep the near wing readable instead of turning it nearly edge-on.
+    nearWing.current.rotation.x = 0.15 + flap * 1.02 * flying + fold * 0.31;
+    farWing.current.rotation.x = -0.15 - flap * 1.02 * flying - fold * 1.07;
+
+    // Once the feet touch down the photo settles on a clock and cannot get
+    // stranded halfway through the dissolve if the visitor stops scrolling.
+    const landed = progress >= butterflyTouchdown;
+    if (!landed) landingBlend.current = 0;
+    else landingBlend.current = Math.min(1, landingBlend.current + delta / landingBlendSeconds);
+    const photoReveal = eased(landingBlend.current, 0, 1);
     perched.current.visible = photoReveal > 0;
     perched.current.material.opacity = photoReveal;
     flyingModel.current.visible = photoReveal < 1;
@@ -407,25 +418,35 @@ export function JourneyScene() {
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
-    const setProgress = gsap.quickTo(scrollProgress, "current", { duration: 0.48, ease: "power2.out" });
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let current = -1;
     let beat: typeof openingBeat = "water";
     let settleTimer: number | undefined;
+    const syncOpeningBeat = () => {
+      const progress = openingProgress(scrollProgress.current);
+      // Use the animation’s progress so the caption cannot arrive before the flight.
+      const captionThreshold = butterflyCaptionStart - (beat === "caption" ? 0.035 : 0);
+      const nextBeat = progress < 0.5 ? "water" : progress < captionThreshold ? "bloom" : "caption";
+      if (nextBeat === beat) return;
+      beat = nextBeat;
+      setOpeningBeat(nextBeat);
+    };
+    const setProgress = gsap.quickTo(scrollProgress, "current", {
+      duration: 0.48,
+      ease: "power2.out",
+      onUpdate: syncOpeningBeat,
+    });
     const update = () => {
       const bounds = section.getBoundingClientRect();
       const distance = Math.max(section.offsetHeight - window.innerHeight, 1);
       const progress = THREE.MathUtils.clamp(-bounds.top / distance, 0, 1);
-      if (motion.matches) scrollProgress.current = progress;
-      else setProgress(progress);
+      if (motion.matches) {
+        scrollProgress.current = progress;
+        syncOpeningBeat();
+      } else setProgress(progress);
       section.style.setProperty("--journey-progress", progress.toFixed(3));
       const step = Math.min(beatCount - 1, Math.floor(progress * beatCount));
       const nextChapter = Math.max(0, step - 1);
-      const nextBeat = step === 0 ? "water" : openingProgress(progress) < 0.63 ? "bloom" : "caption";
-      if (nextBeat !== beat) {
-        beat = nextBeat;
-        setOpeningBeat(nextBeat);
-      }
       if (current === nextChapter) return;
       window.clearTimeout(settleTimer);
       const previous = current < 0 || motion.matches ? null : current;
