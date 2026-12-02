@@ -23,8 +23,8 @@ type ChapterId = typeof chapters[number]["id"];
 const dissolveMs = 360;
 const butterflyFlightStart = 0.59;
 const butterflyCaptionStart = 0.71;
-const butterflyTouchdown = 0.89;
-const landingBlendSeconds = 0.12;
+const butterflyApproach = 0.855;
+const landingSeconds = 0.32;
 // The two opening beats share one canvas and one continuous timeline.
 const beatCount = chapters.length + 1;
 const openingProgress = (progress: number) => THREE.MathUtils.clamp(progress * beatCount / 2, 0, 1);
@@ -244,7 +244,7 @@ function makeButterflyProfile(source: CanvasImageSource) {
 function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
   const model = useRef<THREE.Group>(null);
   const flyingModel = useRef<THREE.Group>(null);
-  const landingBlend = useRef(0);
+  const approachTime = useRef(0);
   const perched = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>(null);
   const nearWing = useRef<THREE.Group>(null);
   const farWing = useRef<THREE.Group>(null);
@@ -280,11 +280,19 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
   useFrame(({ clock }, delta) => {
     if (!model.current || !nearWing.current || !farWing.current || !flyingModel.current || !perched.current) return;
     const progress = openingProgress(scroll.current);
-    const flight = eased(progress, butterflyFlightStart, butterflyTouchdown);
-    const landing = eased(progress, 0.80, butterflyTouchdown);
-    const fold = eased(progress, 0.84, butterflyTouchdown);
-    const flying = 1 - landing;
-    const flap = Math.sin(clock.getElapsedTime() * 31);
+    if (progress < butterflyApproach) approachTime.current = 0;
+    else approachTime.current = Math.min(1, approachTime.current + delta / landingSeconds);
+
+    // The last stretch settles over time, even if scrolling pauses. Both
+    // silhouettes follow the same path and pose while the profile takes over.
+    const approach = approachTime.current;
+    const approachEase = 1 - (1 - approach) ** 2;
+    const flight = progress < butterflyApproach
+      ? eased(progress, butterflyFlightStart, butterflyApproach) * 0.94
+      : THREE.MathUtils.lerp(0.94, 1, approachEase);
+    const flying = (1 - eased(progress, 0.77, butterflyApproach) * 0.84) * (1 - approachEase);
+    const fold = eased(flight, 0.80, 1);
+    const flap = Math.sin(clock.getElapsedTime() * 27);
     path.getPoint(flight, position);
     position.y += Math.sin(flight * Math.PI * 4) * 0.085 * flying;
     model.current.visible = progress > butterflyFlightStart;
@@ -295,12 +303,9 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
     nearWing.current.rotation.x = 0.15 + flap * 1.02 * flying + fold * 0.31;
     farWing.current.rotation.x = -0.15 - flap * 1.02 * flying - fold * 1.07;
 
-    // Once the feet touch down the photo settles on a clock and cannot get
-    // stranded halfway through the dissolve if the visitor stops scrolling.
-    const landed = progress >= butterflyTouchdown;
-    if (!landed) landingBlend.current = 0;
-    else landingBlend.current = Math.min(1, landingBlend.current + delta / landingBlendSeconds);
-    const photoReveal = eased(landingBlend.current, 0, 1);
+    // Finish switching to the photographic butterfly just before touchdown,
+    // leaving a single sharp silhouette once it rests on the flower.
+    const photoReveal = eased(approach, 0.25, 0.88);
     perched.current.visible = photoReveal > 0;
     perched.current.material.opacity = photoReveal;
     flyingModel.current.visible = photoReveal < 1;
