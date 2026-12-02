@@ -23,8 +23,9 @@ type ChapterId = typeof chapters[number]["id"];
 const dissolveMs = 360;
 const butterflyFlightStart = 0.59;
 const butterflyCaptionStart = 0.71;
-const butterflyApproach = 0.855;
-const landingSeconds = 0.32;
+const butterflyLandingStart = 0.76;
+const butterflyProfileStart = 0.90;
+const butterflyLandingEnd = 0.985;
 // The two opening beats share one canvas and one continuous timeline.
 const beatCount = chapters.length + 1;
 const openingProgress = (progress: number) => THREE.MathUtils.clamp(progress * beatCount / 2, 0, 1);
@@ -244,7 +245,6 @@ function makeButterflyProfile(source: CanvasImageSource) {
 function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
   const model = useRef<THREE.Group>(null);
   const flyingModel = useRef<THREE.Group>(null);
-  const approachTime = useRef(0);
   const perched = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>(null);
   const nearWing = useRef<THREE.Group>(null);
   const farWing = useRef<THREE.Group>(null);
@@ -280,17 +280,14 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
   useFrame(({ clock }, delta) => {
     if (!model.current || !nearWing.current || !farWing.current || !flyingModel.current || !perched.current) return;
     const progress = openingProgress(scroll.current);
-    if (progress < butterflyApproach) approachTime.current = 0;
-    else approachTime.current = Math.min(1, approachTime.current + delta / landingSeconds);
-
-    // The last stretch settles over time, even if scrolling pauses. Both
-    // silhouettes follow the same path and pose while the profile takes over.
-    const approach = approachTime.current;
-    const approachEase = 1 - (1 - approach) ** 2;
-    const flight = progress < butterflyApproach
-      ? eased(progress, butterflyFlightStart, butterflyApproach) * 0.94
-      : THREE.MathUtils.lerp(0.94, 1, approachEase);
-    const flying = (1 - eased(progress, 0.77, butterflyApproach) * 0.84) * (1 - approachEase);
+    // Keep the complete landing on the scroll timeline. The old time-based
+    // settle could finish after a fast swipe, which made the photo appear to
+    // jump into place. Now the flight, folded wings and resting photograph
+    // always share one continuous position and one exact scroll moment.
+    const landing = eased(progress, butterflyLandingStart, butterflyLandingEnd);
+    const flightProgress = eased(progress, butterflyFlightStart, butterflyLandingEnd);
+    const flight = THREE.MathUtils.lerp(flightProgress * 0.965, 1, landing);
+    const flying = 1 - eased(progress, 0.71, 0.935);
     const fold = eased(flight, 0.80, 1);
     const flap = Math.sin(clock.getElapsedTime() * 27);
     path.getPoint(flight, position);
@@ -303,9 +300,11 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
     nearWing.current.rotation.x = 0.15 + flap * 1.02 * flying + fold * 0.31;
     farWing.current.rotation.x = -0.15 - flap * 1.02 * flying - fold * 1.07;
 
-    // Finish switching to the photographic butterfly just before touchdown,
-    // leaving a single sharp silhouette once it rests on the flower.
-    const photoReveal = eased(approach, 0.25, 0.88);
+    // The real butterfly waits until the illustrated wings are almost folded,
+    // then takes over in the exact same group/position during the final part
+    // of the landing. This keeps the silhouette calm and avoids a second,
+    // delayed animation after the visitor has stopped scrolling.
+    const photoReveal = eased(progress, butterflyProfileStart, butterflyLandingEnd);
     perched.current.visible = photoReveal > 0;
     perched.current.material.opacity = photoReveal;
     flyingModel.current.visible = photoReveal < 1;
