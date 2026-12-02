@@ -15,7 +15,6 @@ const musicPreviews = [
 
 export function Music() {
   const [hatPopId, setHatPopId] = useState(0);
-  const [strumId, setStrumId] = useState(0);
   const redirectTimer = useRef<number | null>(null);
 
   const celebrateSupport = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -37,10 +36,6 @@ export function Music() {
       <div className="mt-14 grid items-start gap-10 lg:grid-cols-[1.1fr_.9fr] lg:gap-16">
         <ScrollReveal className="music-photo relative overflow-hidden rounded-[2rem] border-8 border-mist bg-lilac/20">
           <img src="/images/music/bella-with-guitar.png?v=2" alt="Bella playing her hand-painted sunflower guitar outdoors" className="aspect-[4/5] w-full object-cover lg:aspect-[3/4]" />
-          <button type="button" onClick={() => setStrumId((currentId) => currentId + 1)} className="music-photo__strings" aria-label="Make the guitar strings shimmer">
-            <span key={strumId} className={strumId ? "is-strumming" : ""} aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span>
-            <em>Touch the strings</em>
-          </button>
           <p className="border-t border-lilac/15 bg-mist px-5 py-4 text-xs leading-5 text-ink/75">
             Photo &amp; hand-painted guitar artwork by {" "}
             <a className="font-bold text-lilac-deep underline-offset-4 transition hover:underline" href="https://jcollins662.wixsite.com/jcphotography/30-days-diary?lightbox=dataItem-io1y9a60" target="_blank" rel="noreferrer">JC Photography</a>
