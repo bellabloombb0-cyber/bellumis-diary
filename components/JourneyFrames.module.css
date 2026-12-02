@@ -31,16 +31,21 @@
   line-height: .96;
 }
 
-.openingCopy.openingCopy, .bloomCopy.bloomCopy {
+.bloomCopy.bloomCopy {
   top: auto;
   bottom: 8%;
   transform: none;
 }
-.openingCopy h1 { font-size: clamp(3rem, 6.1vw, 6.2rem); }
+.openingCopy.openingCopy {
+  left: clamp(1.5rem, 7vw, 7.5rem);
+  top: 34%;
+}
+.openingCopy h1 { font-size: clamp(3rem, 5.7vw, 6.2rem); }
 
 @media (max-aspect-ratio: 1/1) {
   .journey.journey { height: 610svh; }
-  .openingCopy.openingCopy, .bloomCopy.bloomCopy { bottom: 10%; }
-  .openingCopy h1 { font-size: clamp(3.1rem, 13vw, 5rem); }
+  .openingCopy.openingCopy { top: clamp(7rem, 22svh, 13rem); transform: none; }
+  .bloomCopy.bloomCopy { bottom: 10%; }
+  .openingCopy h1 { font-size: clamp(2.8rem, 12vw, 5rem); }
   .bloomCopy h1 { font-size: clamp(2.1rem, 9.5vw, 4rem); }
 }

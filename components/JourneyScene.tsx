@@ -275,8 +275,9 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
   useFrame(({ clock }) => {
     if (!model.current || !nearWing.current || !farWing.current || !flyingModel.current || !perched.current) return;
     const progress = openingProgress(scroll.current);
-    const flight = eased(progress, 0.59, 0.91);
-    const landing = eased(progress, 0.82, 0.92);
+    const flight = eased(progress, 0.59, 0.895);
+    const landing = eased(progress, 0.80, 0.90);
+    const fold = eased(progress, 0.84, 0.926);
     const flying = 1 - landing;
     const flap = Math.sin(clock.getElapsedTime() * 31);
     path.getPoint(flight, position);
@@ -285,9 +286,10 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
     model.current.position.copy(position);
     model.current.rotation.set(0.13 + flying * flap * 0.14, 0.11, -0.22 + flying * 0.32);
     model.current.scale.setScalar(THREE.MathUtils.lerp(0.52, 0.64, flight));
-    nearWing.current.rotation.x = THREE.MathUtils.lerp(0.15 + flap * 1.02, 0.39, landing);
-    farWing.current.rotation.x = THREE.MathUtils.lerp(-0.15 - flap * 1.02, -1.57, landing);
-    const photoReveal = eased(progress, 0.88, 0.96);
+    // Let the flap settle into a compact side profile before the photograph takes over.
+    nearWing.current.rotation.x = 0.15 + flap * 1.02 * flying + fold * 0.87;
+    farWing.current.rotation.x = -0.15 - flap * 1.02 * flying - fold * 1.42;
+    const photoReveal = eased(progress, 0.916, 0.969);
     perched.current.visible = photoReveal > 0;
     perched.current.material.opacity = photoReveal;
     flyingModel.current.visible = photoReveal < 1;
@@ -299,7 +301,7 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
   });
 
   return <group ref={model} visible={false}>
-    <mesh ref={perched} position={[-0.27, 0.10, 0.03]} rotation={[0, Math.PI, 0.12]} visible={false} renderOrder={4}>
+    <mesh ref={perched} position={[-0.089, 0.055, 0.03]} rotation={[0, Math.PI, 0.12]} visible={false} renderOrder={4}>
       <planeGeometry args={[1.46, 1.46 * 270 / 528]} />
       <meshBasicMaterial map={profileMap} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
