@@ -23,9 +23,11 @@ type ChapterId = typeof chapters[number]["id"];
 const dissolveMs = 360;
 const butterflyFlightStart = 0.59;
 const butterflyCaptionStart = 0.71;
-const butterflyLandingStart = 0.76;
-const butterflyProfileStart = 0.90;
-const butterflyLandingEnd = 0.985;
+// Land before the next chapter begins. That leaves a calm, readable pause on
+// the flower instead of blending the landing into the following film shot.
+const butterflyLandingStart = 0.73;
+const butterflyProfileStart = 0.81;
+const butterflyLandingEnd = 0.89;
 // The two opening beats share one canvas and one continuous timeline.
 const beatCount = chapters.length + 1;
 const openingProgress = (progress: number) => THREE.MathUtils.clamp(progress * beatCount / 2, 0, 1);
@@ -287,7 +289,7 @@ function LandingButterfly({ scroll }: { scroll: ScrollRef }) {
     const landing = eased(progress, butterflyLandingStart, butterflyLandingEnd);
     const flightProgress = eased(progress, butterflyFlightStart, butterflyLandingEnd);
     const flight = THREE.MathUtils.lerp(flightProgress * 0.965, 1, landing);
-    const flying = 1 - eased(progress, 0.71, 0.935);
+    const flying = 1 - eased(progress, 0.69, 0.85);
     const fold = eased(flight, 0.80, 1);
     const flap = Math.sin(clock.getElapsedTime() * 27);
     path.getPoint(flight, position);
